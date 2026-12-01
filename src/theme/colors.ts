@@ -36,12 +36,22 @@ export const palette = {
   transparent: 'transparent',
 } as const;
 
-/** Cores de destaque do mapa muscular (Fase 4) e de intensidade de volume. */
+/**
+ * Cores do mapa muscular (Fase 4). O corpo e os musculos compartilham o
+ * mesmo preenchimento: o que separa um do outro e o traco, como numa
+ * prancha de anatomia.
+ */
 export const muscleHighlight = {
   primary: palette.primary,
-  secondary: 'rgba(139, 124, 255, 0.45)',
-  idle: '#2A3040',
-  stroke: '#3A4254',
+  primaryStroke: '#A99BFF',
+  secondary: '#59509C',
+  secondaryStroke: '#7B6FD0',
+  /** Preenchimento do corpo e de musculo nao trabalhado. */
+  idle: '#2A3242',
+  /** Traco que separa um musculo do outro. */
+  stroke: '#515C70',
+  /** Contorno externo da silhueta. */
+  outline: '#3E4859',
 } as const;
 
 /** Classificacao de prontidao (CLAUDE.md 4.1). */

@@ -9,7 +9,9 @@ import { duration, easing } from '@/theme/motion';
 
 import {
   ARM_OFFSET,
+  ARM_PARTS,
   MIRROR_TRANSFORM,
+  MIRRORED_PARTS,
   MUSCLES_BY_VIEW,
   SILHOUETTES,
   VIEW_BOX,
@@ -30,9 +32,14 @@ export interface MuscleMapProps {
   selectedSlug?: string | null | undefined;
 }
 
-const EMPHASIS_COLORS: Record<MuscleEmphasis, string> = {
+const EMPHASIS_FILL: Record<MuscleEmphasis, string> = {
   primary: muscleHighlight.primary,
   secondary: muscleHighlight.secondary,
+};
+
+const EMPHASIS_STROKE: Record<MuscleEmphasis, string> = {
+  primary: muscleHighlight.primaryStroke,
+  secondary: muscleHighlight.secondaryStroke,
 };
 
 export function MuscleMap({
@@ -48,8 +55,14 @@ export function MuscleMap({
   const armOffset = ARM_OFFSET[model];
   const muscles = MUSCLES_BY_VIEW[view];
 
+  const armTransform = armOffset === 0 ? undefined : `translate(${armOffset},0)`;
+
   function offsetFor(region: MusclePath['region']): string | undefined {
-    return region === 'arm' && armOffset !== 0 ? `translate(${armOffset},0)` : undefined;
+    return region === 'arm' ? armTransform : undefined;
+  }
+
+  function mirrorOf(offset: string | undefined): string {
+    return offset === undefined ? MIRROR_TRANSFORM : `${MIRROR_TRANSFORM} ${offset}`;
   }
 
   return (
@@ -58,30 +71,23 @@ export function MuscleMap({
         <Path d={silhouette.head} {...silhouetteStyle} />
         <Path d={silhouette.neck} {...silhouetteStyle} />
 
-        {(['arm', 'leg', 'foot'] as const).map((part) => {
-          const partOffset = part === 'arm' ? offsetFor('arm') : undefined;
+        {MIRRORED_PARTS.map((part) => {
+          const offset = ARM_PARTS.includes(part) ? armTransform : undefined;
           return (
             <G key={part}>
-              <Path d={silhouette[part]} transform={partOffset} {...silhouetteStyle} />
-              <Path
-                d={silhouette[part]}
-                transform={
-                  partOffset === undefined
-                    ? MIRROR_TRANSFORM
-                    : `${MIRROR_TRANSFORM} ${partOffset}`
-                }
-                {...silhouetteStyle}
-              />
+              <Path d={silhouette[part]} transform={offset} {...silhouetteStyle} />
+              <Path d={silhouette[part]} transform={mirrorOf(offset)} {...silhouetteStyle} />
             </G>
           );
         })}
 
         <Path d={silhouette.torso} {...silhouetteStyle} />
 
-        {muscles.map((muscle) => (
+        {muscles.map((muscle, index) => (
           <MuscleShape
             emphasis={highlights[muscle.slug]}
-            key={`${view}-${muscle.slug}`}
+            key={`${view}-${muscle.slug}-${index}`}
+            mirror={mirrorOf(offsetFor(muscle.region))}
             muscle={muscle}
             offset={offsetFor(muscle.region)}
             onSelect={onSelectMuscle}
@@ -94,9 +100,9 @@ export function MuscleMap({
 }
 
 const silhouetteStyle = {
-  fill: palette.surfaceElevated,
-  stroke: palette.borderStrong,
-  strokeWidth: 1,
+  fill: muscleHighlight.idle,
+  stroke: muscleHighlight.outline,
+  strokeWidth: 1.2,
 } as const;
 
 /**
@@ -107,12 +113,14 @@ function MuscleShape({
   muscle,
   emphasis,
   offset,
+  mirror,
   selected,
   onSelect,
 }: {
   muscle: MusclePath;
   emphasis: MuscleEmphasis | undefined;
   offset: string | undefined;
+  mirror: string;
   selected: boolean;
   onSelect: ((slug: string) => void) | undefined;
 }) {
@@ -130,15 +138,15 @@ function MuscleShape({
     strokeOpacity: progress.value,
   }));
 
-  const color = emphasis === undefined ? muscleHighlight.idle : EMPHASIS_COLORS[emphasis];
-  const mirrored = offset === undefined ? MIRROR_TRANSFORM : `${MIRROR_TRANSFORM} ${offset}`;
+  const fill = emphasis === undefined ? muscleHighlight.idle : EMPHASIS_FILL[emphasis];
+  const stroke = emphasis === undefined ? muscleHighlight.stroke : EMPHASIS_STROKE[emphasis];
+
+  const handlePress = onSelect === undefined ? undefined : () => onSelect(muscle.slug);
 
   const sides: { key: string; transform: string | undefined }[] = [
     { key: 'r', transform: offset },
-    { key: 'l', transform: mirrored },
+    { key: 'l', transform: mirror },
   ];
-
-  const handlePress = onSelect === undefined ? undefined : () => onSelect(muscle.slug);
 
   return (
     <>
@@ -148,14 +156,14 @@ function MuscleShape({
             d={muscle.d}
             fill={muscleHighlight.idle}
             stroke={selected ? palette.text : muscleHighlight.stroke}
-            strokeWidth={selected ? 1.6 : 0.75}
+            strokeWidth={selected ? 1.8 : 0.9}
           />
           <AnimatedPath
             animatedProps={animatedProps}
             d={muscle.d}
-            fill={color}
-            stroke={color}
-            strokeWidth={0.75}
+            fill={fill}
+            stroke={stroke}
+            strokeWidth={0.9}
           />
           {/* Camada de toque por cima: onPress em <G> nao chega no web. */}
           {handlePress !== undefined && (
