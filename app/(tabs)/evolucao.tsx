@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BarChart } from '@/components/charts';
 import {
+  Badge,
   Button,
   Card,
   Divider,
@@ -19,8 +21,9 @@ import { relativeDayLabel, toDateKey } from '@/domain/dates';
 import { DEFAULT_PERIOD, PERIOD_OPTIONS, resolvePeriodRange, type PeriodKey } from '@/domain/period';
 import { formatVolume } from '@/domain/volume';
 import { usePreferences } from '@/hooks/usePreferences';
+import { useTrainedExercises } from '@/hooks/useProgressionData';
 import { useTrainedDates, useWorkoutHistory } from '@/hooks/useWorkoutData';
-import { palette, radius, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
 
 export default function EvolucaoScreen() {
   const [period, setPeriod] = useState<PeriodKey>(DEFAULT_PERIOD);
@@ -43,6 +46,7 @@ export default function EvolucaoScreen() {
 
   const { data: workouts } = useWorkoutHistory(filter);
   const { data: allDates } = useTrainedDates();
+  const { data: exercises } = useTrainedExercises(filter);
 
   const totals = useMemo(() => {
     const list = workouts ?? [];
@@ -59,7 +63,12 @@ export default function EvolucaoScreen() {
   );
 
   const hasData = (allDates ?? []).length > 0;
-  const maxWeekCount = Math.max(1, ...weeks.map((week) => week.trainedCount));
+
+  const weekBars = weeks.map((week) => ({
+    label: relativeDayLabel(week.weekStart, today).slice(0, 5),
+    value: week.trainedCount,
+    color: week.completion >= 1 ? palette.success : palette.primary,
+  }));
 
   return (
     <Screen>
@@ -67,20 +76,16 @@ export default function EvolucaoScreen() {
         <Text color="tertiary" variant="label">
           Evolução
         </Text>
-        <Text variant="title1">Volume e frequência</Text>
+        <Text variant="title1">Progressão</Text>
       </View>
 
       <SegmentedControl onChange={setPeriod} options={periodOptions} value={period} />
 
       <SectionHeader title="Resumo do período" />
       <View style={styles.grid}>
+        <StatCard hint="Concluídos" label="Treinos" value={hasData ? String(totals.count) : undefined} />
         <StatCard
-          hint="Concluídos"
-          label="Treinos"
-          value={hasData ? String(totals.count) : undefined}
-        />
-        <StatCard
-          hint="Séries de trabalho"
+          hint="Work e top"
           label="Séries"
           value={hasData ? String(totals.sets) : undefined}
         />
@@ -101,25 +106,7 @@ export default function EvolucaoScreen() {
       <SectionHeader subtitle="Treinos por semana" title="Últimas 8 semanas" />
       {hasData ? (
         <Card style={styles.chartCard}>
-          <View style={styles.chart}>
-            {weeks.map((week) => (
-              <View key={week.weekStart} style={styles.barColumn}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: Math.max(4, (week.trainedCount / maxWeekCount) * 88),
-                      backgroundColor:
-                        week.completion >= 1 ? palette.success : palette.primary,
-                    },
-                  ]}
-                />
-                <Text color="tertiary" tabular variant="caption">
-                  {week.trainedCount}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <BarChart bars={weekBars} />
           <Text color="tertiary" variant="caption">
             Verde indica semana em que a meta foi cumprida.
           </Text>
@@ -132,21 +119,45 @@ export default function EvolucaoScreen() {
       )}
 
       <SectionHeader
-        action={
-          hasData ? (
-            <Button label="Ver tudo" onPress={() => router.push('/historico')} size="sm" variant="ghost" />
-          ) : undefined
-        }
-        title="Treinos do período"
+        subtitle="Toque para ver a progressão"
+        title="Exercícios do período"
       />
-      {workouts === undefined || workouts.length === 0 ? (
+      {exercises === undefined || exercises.length === 0 ? (
         <EmptyState
-          description="Nenhum treino concluído neste período."
-          title="Período sem treinos"
+          description="Nenhum exercício com séries registradas neste período."
+          title="Período sem exercícios"
         />
       ) : (
         <Card padding="none" style={styles.list}>
-          {workouts.slice(0, 6).map((workout, index) => (
+          {exercises.map((exercise, index) => (
+            <View key={exercise.id}>
+              {index > 0 && <Divider spacingY="none" />}
+              <ListRow
+                onPress={() =>
+                  router.push({ pathname: '/exercicio/[id]', params: { id: exercise.id } })
+                }
+                showChevron
+                subtitle={exercise.primaryMuscles === '' ? undefined : exercise.primaryMuscles}
+                title={exercise.name}
+                trailing={
+                  <Badge
+                    label={`${exercise.sessionCount}×`}
+                    tone={exercise.sessionCount >= 4 ? 'primary' : 'neutral'}
+                  />
+                }
+                value={relativeDayLabel(exercise.lastDate, today)}
+              />
+            </View>
+          ))}
+        </Card>
+      )}
+
+      <SectionHeader title="Treinos recentes" />
+      {workouts === undefined || workouts.length === 0 ? (
+        <EmptyState description="Nenhum treino concluído neste período." title="Período sem treinos" />
+      ) : (
+        <Card padding="none" style={styles.list}>
+          {workouts.slice(0, 5).map((workout, index) => (
             <View key={workout.id}>
               {index > 0 && <Divider spacingY="none" />}
               <ListRow
@@ -161,12 +172,16 @@ export default function EvolucaoScreen() {
         </Card>
       )}
 
-      <Card style={styles.note} variant="outlined">
-        <Text color="secondary" variant="caption">
-          Gráficos por exercício, recordes pessoais e 1RM estimado entram na Fase 3. Aumento de carga sozinho não será
-          tratado como evolução: repetições e volume também contam.
-        </Text>
-      </Card>
+      {hasData && (
+        <View style={styles.footer}>
+          <Button
+            fullWidth
+            label="Ver histórico completo"
+            onPress={() => router.push('/historico')}
+            variant="secondary"
+          />
+        </View>
+      )}
     </Screen>
   );
 }
@@ -184,26 +199,10 @@ const styles = StyleSheet.create({
   chartCard: {
     gap: spacing.md,
   },
-  chart: {
-    alignItems: 'flex-end',
-    flexDirection: 'row',
-    gap: spacing.sm,
-    height: 112,
-    justifyContent: 'space-between',
-  },
-  barColumn: {
-    alignItems: 'center',
-    flex: 1,
-    gap: spacing.xs,
-  },
-  bar: {
-    borderRadius: radius.sm,
-    width: '100%',
-  },
   list: {
     overflow: 'hidden',
   },
-  note: {
+  footer: {
     marginTop: spacing.xxl,
   },
 });

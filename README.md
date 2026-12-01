@@ -7,7 +7,7 @@ da pulseira Polar.
 O escopo completo está em [claude.md](claude.md). Este README cobre apenas como
 rodar o que já existe.
 
-## Estado atual — Fases 1 e 2
+## Estado atual — Fases 1 a 3
 
 Pronto:
 
@@ -16,11 +16,26 @@ Pronto:
 - Catálogo com 57 exercícios e 25 grupos musculares, mais criação de exercícios próprios.
 - Divisões de treino (PPL, ABC, ABCD, ABCDE, Upper/Lower, personalizada) com exercícios por dia.
 - Registro de séries durante o treino, mostrando o último desempenho em cada exercício.
+- Tipos de série (aquecimento, feeder, work, top) e RIR, seguindo o protocolo do usuário.
 - Histórico de treinos, volume e consistência — com folga planejada não contando como falha.
+- Progressão por exercício: 1RM estimado, recordes pessoais, volume por sessão e leitura de
+  tendência que olha carga e repetições juntas.
 - Backend FastAPI com as 14 tabelas do modelo de dados e migração inicial do Alembic.
 
-Ainda não existe: gráficos por exercício e recordes (Fase 3), mapa muscular
-(Fase 4), integração Polar (Fase 5) e Performance Intelligence (Fase 6).
+Ainda não existe: mapa muscular (Fase 4), integração Polar (Fase 5) e
+Performance Intelligence (Fase 6).
+
+## Como a tendência é calculada
+
+O sinal principal é o **1RM estimado** (fórmula de Epley), que só melhora se
+carga e repetições melhorarem juntas — subir a carga cortando repetições não
+aparece como evolução. O volume por sessão entra como segundo sinal, para o
+caso de a força ficar parada enquanto o trabalho total sobe. Aquecimento e
+feeder ficam de fora da estimativa, porque são propositalmente longe da falha.
+
+São necessárias ao menos 4 sessões para arriscar qualquer leitura, e a
+comparação usa blocos de até 3 sessões de cada lado para não se deixar levar
+por um dia fora da curva.
 
 ## Onde os dados ficam
 
@@ -100,6 +115,7 @@ app/              rotas do Expo Router (as 5 abas)
 src/
   theme/          tokens do design system
   components/ui/  componentes visuais reutilizáveis
+  components/charts/
   components/workout/
   components/icons/
   domain/         regras de negócio puras (testáveis, sem UI)
