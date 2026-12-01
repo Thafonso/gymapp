@@ -1,165 +1,113 @@
 /**
- * Ilustracao anatomica do mapa muscular (CLAUDE.md 3.5).
+ * Mapa muscular (CLAUDE.md 3.5).
  *
- * Os musculos ladrilham o corpo: a silhueta e os musculos tem o mesmo
- * preenchimento e sao separados por tracos finos, como numa prancha de
- * anatomia. Por isso a figura le como um corpo dividido, e nao como formas
- * soltas sobre um manequim.
+ * A figura e uma ilustracao anatomica em imagem, e cada musculo e uma regiao
+ * vetorial desenhada por cima dela: e isso que permite acender um musculo
+ * especifico e saber em qual deles o usuario tocou.
  *
- * Um musculo pode ter varios paths — o quadriceps tem tres cabecas, o
- * abdomen tem os segmentos — todos com o mesmo slug do catalogo, que e o
- * que liga o desenho aos exercicios.
+ * As regioes sao recortadas pelo contorno do corpo (`outline`), extraido do
+ * canal alfa da propria imagem — assim o destaque nunca pinta para fora da
+ * silhueta mesmo onde a regiao passa um pouco do limite.
  *
- * O corpo e simetrico: so o lado direito e desenhado, e o esquerdo sai do
- * espelhamento. Coordenadas no viewBox 260 x 600, eixo central em x = 130.
+ * O corpo e simetrico (o eixo varia menos de meio pixel ao longo da altura),
+ * entao so o lado direito e desenhado e o esquerdo sai do espelhamento em
+ * torno de `axis`.
  */
 
-export const VIEW_BOX = { width: 260, height: 600 } as const;
-
-export const MIRROR_TRANSFORM = 'translate(260,0) scale(-1,1)';
-
-/** Em qual parte do corpo o path esta, para o modelo deslocar os bracos. */
-export type BodyRegion = 'body' | 'arm';
-
-export interface MusclePath {
-  slug: string;
-  d: string;
-  region: BodyRegion;
-}
-
-export interface Silhouette {
-  head: string;
-  neck: string;
-  torso: string;
-  arm: string;
-  hand: string;
-  leg: string;
-  foot: string;
-}
-
-/** Partes desenhadas dos dois lados. */
-export const MIRRORED_PARTS = ['arm', 'hand', 'leg', 'foot'] as const;
-
-/** Partes que acompanham o deslocamento dos bracos. */
-export const ARM_PARTS: readonly string[] = ['arm', 'hand'];
-
-const SHARED_LIMBS = {
-  arm: 'M 184 100 C 200 106 210 120 212 138 C 214 156 214 174 216 192 C 218 206 220 218 222 230 C 224 244 226 258 228 272 C 230 288 232 304 232 318 C 232 330 228 340 222 344 C 214 348 206 344 203 336 C 200 324 198 310 196 296 C 194 280 192 264 190 248 C 188 234 186 220 184 206 C 182 188 180 168 180 148 C 180 128 182 112 184 102 Z',
-  hand: 'M 203 330 C 213 329 223 334 227 344 C 231 356 231 371 227 379 C 221 385 210 385 206 379 C 202 368 201 344 203 330 Z',
-  leg: 'M 134 312 L 168 312 C 176 330 180 356 178 384 C 176 404 172 418 168 430 C 166 440 164 448 164 454 C 168 476 170 500 166 524 C 163 540 160 552 158 562 L 140 562 C 139 552 138 540 138 524 C 134 500 136 476 140 454 C 140 448 138 440 136 430 C 132 418 128 404 126 384 C 124 356 128 330 134 312 Z',
-  foot: 'M 140 560 L 158 560 C 161 570 166 578 166 584 C 166 589 160 591 150 591 L 138 591 C 135 591 134 586 134 580 Z',
-};
-
-/** Modelo masculino: ombros largos, cintura estreita. */
-export const MALE_SILHOUETTE: Silhouette = {
-  head: 'M 130 18 C 146 18 158 32 158 50 C 158 63 153 73 147 79 L 113 79 C 107 73 102 63 102 50 C 102 32 114 18 130 18 Z',
-  neck: 'M 114 74 L 146 74 L 148 96 L 112 96 Z',
-  torso:
-    'M 112 80 C 100 86 84 92 72 102 C 62 112 58 126 60 142 C 62 158 68 170 72 184 C 76 206 74 226 78 248 C 82 268 86 284 90 300 C 92 308 94 312 96 316 L 164 316 C 166 312 168 308 170 300 C 174 284 178 268 182 248 C 186 226 184 206 188 184 C 192 170 198 158 200 142 C 202 126 198 112 188 102 C 176 92 160 86 148 80 Z',
-  ...SHARED_LIMBS,
-};
-
-/**
- * Modelo feminino: ombros mais estreitos, cintura mais marcada e quadril
- * mais largo. Os paths dos musculos sao os mesmos — o que muda sao as
- * proporcoes da silhueta e o deslocamento dos bracos.
- */
-export const FEMALE_SILHOUETTE: Silhouette = {
-  head: 'M 130 20 C 145 20 156 33 156 50 C 156 63 151 73 146 79 L 114 79 C 109 73 104 63 104 50 C 104 33 115 20 130 20 Z',
-  neck: 'M 117 74 L 143 74 L 145 96 L 115 96 Z',
-  torso:
-    'M 112 80 C 102 86 88 92 78 102 C 70 112 66 126 68 142 C 70 158 76 170 80 184 C 84 206 84 228 86 248 C 88 270 86 288 88 302 C 90 310 93 313 96 316 L 164 316 C 167 313 170 310 172 302 C 174 288 172 270 174 248 C 176 228 176 206 180 184 C 184 170 190 158 192 142 C 194 126 190 112 182 102 C 172 92 158 86 148 80 Z',
-  ...SHARED_LIMBS,
-};
-
-export type BodyModel = 'male' | 'female';
-
-export const SILHOUETTES: Record<BodyModel, Silhouette> = {
-  male: MALE_SILHOUETTE,
-  female: FEMALE_SILHOUETTE,
-};
-
-/** Quanto os bracos (e os musculos do braco) entram no modelo feminino. */
-export const ARM_OFFSET: Record<BodyModel, number> = { male: 0, female: -8 };
-
-function body(slug: string, d: string): MusclePath {
-  return { slug, d, region: 'body' };
-}
-
-function arm(slug: string, d: string): MusclePath {
-  return { slug, d, region: 'arm' };
-}
-
-export const FRONT_MUSCLES: readonly MusclePath[] = [
-  body('trapezius', 'M 132 84 C 146 86 162 92 174 100 C 166 110 150 116 132 118 Z'),
-  arm('anterior_deltoid', 'M 174 100 C 186 106 194 118 196 132 C 188 142 176 144 168 138 C 166 122 168 108 174 100 Z'),
-  arm('lateral_deltoid', 'M 196 132 C 202 140 206 154 204 168 C 194 172 184 166 180 156 C 184 144 190 136 196 132 Z'),
-
-  body('pectoralis_major', 'M 131 120 C 143 121 154 118 162 113 C 168 121 171 131 170 141 L 131 143 Z'),
-  body('pectoralis_major', 'M 131 143 L 170 141 C 168 156 158 166 143 168 C 137 168 133 166 131 164 Z'),
-
-  body('serratus_anterior', 'M 160 162 C 168 160 174 156 179 151 C 181 157 181 163 179 168 C 172 171 165 172 160 171 Z'),
-  body('serratus_anterior', 'M 161 174 C 169 173 175 171 180 168 C 182 174 181 180 179 185 C 172 187 165 187 161 186 Z'),
-  body('serratus_anterior', 'M 162 189 C 169 188 175 186 179 183 C 181 189 180 195 178 199 C 171 201 166 201 162 200 Z'),
-
-  body('rectus_abdominis', 'M 131 170 L 154 170 L 155 188 L 131 188 Z'),
-  body('rectus_abdominis', 'M 131 192 L 155 192 L 156 210 L 131 210 Z'),
-  body('rectus_abdominis', 'M 131 214 L 156 214 L 156 232 L 131 232 Z'),
-  body('rectus_abdominis', 'M 131 236 L 156 236 C 157 252 154 266 150 274 L 131 274 Z'),
-
-  body('obliques', 'M 157 202 C 167 204 175 210 178 218 C 180 232 177 246 172 256 C 164 264 155 264 151 259 C 156 242 157 220 157 202 Z'),
-
-  arm('biceps_brachii', 'M 186 152 C 194 154 200 160 203 168 C 205 182 206 196 205 208 C 199 215 191 215 187 208 C 186 190 186 168 186 152 Z'),
-  arm('brachialis', 'M 203 166 C 208 172 211 182 212 194 C 212 206 210 214 207 218 C 203 216 202 208 202 196 Z'),
-  arm('forearm_flexors', 'M 190 222 C 198 222 205 226 209 233 C 213 252 216 272 217 290 C 214 300 206 302 202 294 C 198 274 194 246 190 222 Z'),
-  arm('forearm_flexors', 'M 202 232 C 208 236 212 244 215 254 C 218 272 220 288 220 300 C 217 306 212 306 209 300 C 208 282 205 256 202 232 Z'),
-
-  body('quadriceps', 'M 142 318 C 152 318 160 320 166 324 C 168 350 166 378 160 402 C 152 408 144 406 140 400 C 138 374 139 344 142 318 Z'),
-  body('quadriceps', 'M 166 322 C 172 328 176 342 177 362 C 177 384 174 402 168 416 C 164 418 160 414 160 406 C 166 382 168 350 166 322 Z'),
-  body('quadriceps', 'M 137 366 C 140 386 141 400 141 404 C 140 416 135 422 131 420 C 128 402 127 382 129 364 C 131 362 135 362 137 366 Z'),
-  body('adductors', 'M 130 316 L 141 316 C 138 336 136 356 136 370 C 130 364 127 348 127 332 C 127 324 128 318 130 316 Z'),
-
-  body('tibialis_anterior', 'M 142 450 C 150 450 158 454 161 460 C 163 484 162 508 158 530 C 152 536 146 534 144 528 C 142 502 142 476 142 450 Z'),
-] as const;
-
-export const BACK_MUSCLES: readonly MusclePath[] = [
-  body('trapezius', 'M 130 82 C 146 84 163 91 176 100 C 170 112 160 122 148 130 C 140 134 134 136 130 137 Z'),
-  body('trapezius', 'M 130 137 C 140 136 150 132 158 126 C 162 140 160 156 152 170 C 144 176 136 178 130 178 Z'),
-
-  arm('posterior_deltoid', 'M 176 100 C 188 107 196 119 198 133 C 190 143 178 145 170 139 C 168 123 170 109 176 100 Z'),
-  arm('lateral_deltoid', 'M 198 133 C 204 141 208 155 206 169 C 196 173 186 167 182 157 C 186 145 192 137 198 133 Z'),
-
-  body('rhomboids', 'M 132 118 C 142 120 152 125 159 131 C 155 142 148 152 140 159 C 136 156 133 151 132 146 Z'),
-  body('teres_major', 'M 160 134 C 168 138 174 145 176 153 C 172 161 164 165 156 162 C 157 152 158 142 160 134 Z'),
-
-  body('erector_spinae', 'M 130 168 L 145 168 C 149 196 149 228 145 254 C 138 262 132 262 130 254 Z'),
-  body('latissimus_dorsi', 'M 146 160 C 156 158 164 154 171 148 C 178 160 181 175 179 190 C 171 204 158 214 146 218 Z'),
-  body('latissimus_dorsi', 'M 146 220 C 158 216 170 208 178 198 C 178 214 172 230 162 242 C 154 250 148 252 146 250 Z'),
-
-  body('gluteus_medius', 'M 150 256 C 162 258 172 265 176 276 C 172 286 162 290 152 288 C 148 278 148 266 150 256 Z'),
-  body('gluteus_maximus', 'M 130 262 C 144 262 158 267 168 276 C 172 292 170 308 160 320 C 148 328 134 328 130 322 Z'),
-
-  arm('triceps_brachii', 'M 186 152 C 193 154 199 160 202 168 C 204 182 205 198 204 210 C 198 216 191 216 187 210 C 186 192 186 170 186 152 Z'),
-  arm('triceps_brachii', 'M 202 166 C 207 172 210 182 211 194 C 211 206 209 214 206 218 C 202 216 201 208 201 196 Z'),
-  arm('forearm_extensors', 'M 190 222 C 198 222 205 226 209 233 C 213 252 216 272 217 290 C 214 300 206 302 202 294 C 198 274 194 246 190 222 Z'),
-  arm('forearm_extensors', 'M 202 232 C 208 236 212 244 215 254 C 218 272 220 288 220 300 C 217 306 212 306 209 300 C 208 282 205 256 202 232 Z'),
-
-  body('hamstrings', 'M 150 320 C 160 320 169 324 174 330 C 176 356 174 384 168 408 C 162 414 155 412 152 406 C 154 378 154 346 150 320 Z'),
-  body('hamstrings', 'M 132 320 L 149 320 C 152 348 152 380 150 406 C 146 412 139 412 136 406 C 132 380 130 348 132 320 Z'),
-
-  body('gastrocnemius', 'M 132 444 L 148 444 C 151 466 151 488 148 506 C 142 512 136 510 134 504 C 131 486 130 464 132 444 Z'),
-  body('gastrocnemius', 'M 149 444 C 158 446 165 452 168 460 C 170 478 168 494 164 506 C 158 510 152 508 150 502 C 152 484 152 462 149 444 Z'),
-  body('soleus', 'M 134 508 C 142 512 152 512 160 508 C 160 524 157 540 154 552 C 147 557 141 557 137 552 C 135 538 134 522 134 508 Z'),
-] as const;
+import type { ImageSourcePropType } from 'react-native';
 
 export type BodyView = 'front' | 'back';
 
-export const MUSCLES_BY_VIEW: Record<BodyView, readonly MusclePath[]> = {
-  front: FRONT_MUSCLES,
-  back: BACK_MUSCLES,
+export interface MuscleRegion {
+  /** Mesmo slug do catalogo de musculos: e o que liga o desenho aos exercicios. */
+  slug: string;
+  d: string;
+}
+
+export interface BodyFigure {
+  image: ImageSourcePropType;
+  /** Tamanho natural da imagem, que e tambem o viewBox das regioes. */
+  width: number;
+  height: number;
+  /** Eixo de simetria, para espelhar o lado desenhado. */
+  axis: number;
+  /** Contorno do corpo, usado como recorte das regioes. */
+  outline: string;
+  muscles: readonly MuscleRegion[];
+}
+
+function region(slug: string, d: string): MuscleRegion {
+  return { slug, d };
+}
+
+const FRONT_REGIONS: readonly MuscleRegion[] = [
+  region('trapezius', 'M 130 96 C 142 98 155 104 168 114 C 158 122 145 127 130 129 Z'),
+  region('anterior_deltoid', 'M 172 112 C 188 116 202 128 208 146 C 206 162 196 170 184 168 C 176 152 172 130 172 112 Z'),
+  region('lateral_deltoid', 'M 206 140 C 216 148 224 162 225 178 C 218 186 208 184 202 174 C 200 160 202 148 206 140 Z'),
+  region('pectoralis_major', 'M 130 120 C 145 121 160 118 172 112 C 180 124 184 140 182 156 L 130 158 Z'),
+  region('pectoralis_major', 'M 130 158 L 182 156 C 180 174 168 188 148 192 C 139 192 133 188 130 182 Z'),
+  region('serratus_anterior', 'M 163 182 C 172 180 179 176 184 171 C 186 178 186 186 184 192 C 176 196 168 197 163 196 Z'),
+  region('serratus_anterior', 'M 164 199 C 173 198 180 195 184 191 C 186 198 185 206 183 212 C 175 215 168 215 164 214 Z'),
+  region('serratus_anterior', 'M 165 217 C 173 216 179 214 183 211 C 185 218 184 226 182 231 C 174 233 169 233 165 232 Z'),
+  region('rectus_abdominis', 'M 130 192 L 155 192 L 156 214 L 130 214 Z'),
+  region('rectus_abdominis', 'M 130 218 L 156 218 L 157 240 L 130 240 Z'),
+  region('rectus_abdominis', 'M 130 244 L 157 244 L 157 266 L 130 266 Z'),
+  region('rectus_abdominis', 'M 130 270 L 157 270 C 158 290 155 306 150 314 L 130 314 Z'),
+  region('obliques', 'M 158 198 C 168 202 177 210 181 222 C 184 242 181 264 175 282 C 166 294 156 294 151 287 C 157 266 158 228 158 198 Z'),
+  region('biceps_brachii', 'M 196 170 C 210 172 221 182 226 198 C 229 216 229 234 226 246 C 217 254 205 252 201 242 C 197 220 195 190 196 170 Z'),
+  region('brachialis', 'M 226 226 C 234 232 239 242 241 254 C 241 264 239 270 236 272 C 230 268 227 256 226 242 Z'),
+  region('forearm_flexors', 'M 217 266 C 228 266 239 273 244 284 C 248 302 250 320 249 334 C 244 344 231 345 227 335 C 223 314 220 290 217 266 Z'),
+  region('quadriceps', 'M 150 344 C 162 344 173 348 180 355 C 182 385 179 418 172 445 C 163 453 152 451 148 443 C 145 412 146 374 150 344 Z'),
+  region('quadriceps', 'M 180 350 C 188 358 194 374 195 396 C 195 420 191 440 184 455 C 179 457 175 453 175 445 C 182 418 183 380 180 350 Z'),
+  region('quadriceps', 'M 150 402 C 154 426 156 442 156 448 C 155 462 149 468 144 464 C 141 444 140 422 142 400 C 144 398 148 398 150 402 Z'),
+  region('adductors', 'M 131 338 L 148 338 C 143 364 139 392 139 414 C 133 404 130 380 130 358 C 130 346 130 340 131 338 Z'),
+  region('tibialis_anterior', 'M 164 478 C 175 478 185 484 190 492 C 192 518 191 546 186 568 C 178 576 169 574 166 566 C 163 538 164 508 164 478 Z'),
+];
+
+const BACK_REGIONS: readonly MuscleRegion[] = [
+  region('trapezius', 'M 128 92 C 144 96 162 106 180 120 C 168 134 150 143 128 148 Z'),
+  region('trapezius', 'M 128 150 C 142 148 156 141 168 131 C 175 148 173 170 162 190 C 150 199 138 203 128 205 Z'),
+  region('posterior_deltoid', 'M 176 114 C 192 118 206 130 212 148 C 210 164 200 172 188 170 C 180 154 176 132 176 114 Z'),
+  region('lateral_deltoid', 'M 210 142 C 220 150 227 164 228 180 C 221 188 211 186 205 176 C 203 162 206 150 210 142 Z'),
+  region('rhomboids', 'M 130 134 C 142 138 154 145 164 154 C 158 168 150 180 140 189 C 136 184 132 177 130 169 Z'),
+  region('teres_major', 'M 165 162 C 175 167 183 176 186 186 C 182 196 172 200 162 197 C 163 185 164 172 165 162 Z'),
+  region('erector_spinae', 'M 128 196 L 148 196 C 152 228 152 264 148 292 C 140 301 132 301 128 292 Z'),
+  region('latissimus_dorsi', 'M 149 192 C 160 190 171 185 181 177 C 190 192 193 210 190 228 C 180 245 164 255 149 258 Z'),
+  region('latissimus_dorsi', 'M 149 260 C 163 256 176 248 186 237 C 186 256 180 273 168 286 C 160 294 153 296 149 294 Z'),
+  region('gluteus_medius', 'M 156 294 C 170 296 181 304 186 316 C 182 328 171 333 159 330 C 155 320 154 306 156 294 Z'),
+  region('gluteus_maximus', 'M 128 300 C 144 300 161 306 173 317 C 178 334 175 352 163 364 C 150 372 134 372 128 366 Z'),
+  region('triceps_brachii', 'M 198 170 C 212 174 224 186 228 202 C 231 220 231 238 228 250 C 219 258 206 256 202 246 C 198 222 196 192 198 170 Z'),
+  region('triceps_brachii', 'M 226 200 C 234 208 239 220 241 234 C 241 246 239 254 236 258 C 230 254 227 242 226 226 Z'),
+  region('forearm_extensors', 'M 217 266 C 228 266 239 273 244 284 C 248 302 250 320 249 334 C 244 344 231 345 227 335 C 223 314 220 290 217 266 Z'),
+  region('hamstrings', 'M 158 368 C 170 368 182 373 188 381 C 190 408 188 438 181 462 C 172 470 162 468 158 460 C 161 430 161 396 158 368 Z'),
+  region('hamstrings', 'M 133 368 L 156 368 C 160 398 160 432 157 460 C 151 468 141 468 137 460 C 132 432 131 398 133 368 Z'),
+  region('gastrocnemius', 'M 158 486 C 169 486 178 491 182 499 C 185 524 184 550 180 568 C 172 576 163 574 160 566 C 157 542 156 510 158 486 Z'),
+  region('gastrocnemius', 'M 182 492 C 190 496 195 504 197 514 C 198 536 196 554 191 566 C 186 571 179 569 177 562 C 180 540 184 512 182 492 Z'),
+  region('soleus', 'M 162 570 C 172 575 184 575 192 570 C 192 588 189 604 185 616 C 177 622 170 622 166 616 C 163 602 162 586 162 570 Z'),
+];
+
+export const FIGURES: Record<BodyView, BodyFigure> = {
+  front: {
+    image: require('../../../assets/muscle-map-front.png'),
+    width: 258,
+    height: 658,
+    axis: 128.6,
+    outline:
+      'M 131 6 L 141 9 L 149 14 L 156 24 L 158 34 L 157 40 L 161 46 L 162 52 L 160 60 L 153 71 L 152 89 L 154 92 L 163 98 L 183 107 L 207 114 L 216 122 L 215 125 L 221 128 L 225 140 L 225 166 L 230 178 L 229 179 L 232 188 L 235 213 L 240 223 L 242 244 L 244 247 L 247 295 L 246 302 L 251 339 L 246 353 L 240 361 L 235 362 L 230 366 L 223 366 L 222 359 L 225 356 L 226 351 L 224 349 L 219 351 L 218 344 L 221 335 L 221 326 L 224 318 L 229 311 L 229 306 L 224 297 L 219 282 L 216 280 L 212 272 L 206 252 L 204 250 L 206 249 L 203 240 L 201 220 L 199 218 L 200 215 L 196 207 L 192 203 L 188 208 L 184 216 L 185 218 L 183 219 L 181 233 L 181 242 L 184 251 L 183 270 L 186 280 L 187 293 L 197 326 L 201 353 L 200 359 L 202 366 L 201 404 L 192 446 L 194 469 L 198 479 L 201 495 L 201 528 L 195 583 L 196 605 L 202 618 L 218 635 L 218 643 L 216 646 L 209 649 L 193 651 L 183 645 L 179 641 L 178 636 L 172 633 L 169 628 L 169 620 L 171 615 L 170 575 L 165 552 L 155 522 L 154 497 L 156 483 L 154 473 L 149 461 L 149 455 L 144 436 L 145 435 L 141 409 L 132 376 L 132 346 L 128 341 L 125 345 L 126 361 L 123 388 L 117 406 L 110 453 L 102 479 L 104 501 L 103 518 L 89 567 L 88 583 L 86 587 L 86 613 L 89 620 L 89 628 L 86 633 L 82 634 L 79 637 L 78 642 L 74 646 L 64 651 L 59 651 L 44 648 L 40 644 L 39 636 L 43 630 L 45 630 L 52 623 L 56 615 L 61 610 L 63 596 L 58 529 L 56 523 L 56 497 L 59 489 L 58 488 L 60 486 L 60 480 L 65 462 L 65 441 L 60 425 L 58 410 L 56 407 L 57 403 L 55 390 L 55 369 L 61 318 L 69 295 L 71 280 L 74 272 L 72 256 L 73 247 L 77 236 L 74 229 L 72 214 L 68 207 L 69 206 L 65 201 L 61 207 L 61 212 L 59 214 L 53 238 L 54 245 L 52 248 L 52 253 L 47 268 L 40 280 L 36 291 L 33 294 L 28 308 L 34 320 L 35 331 L 38 339 L 38 349 L 31 352 L 32 356 L 35 358 L 35 363 L 33 366 L 27 366 L 17 361 L 13 357 L 11 350 L 6 342 L 6 332 L 10 316 L 12 256 L 14 246 L 13 243 L 16 238 L 14 237 L 16 235 L 16 225 L 24 202 L 24 193 L 26 182 L 28 181 L 28 173 L 32 167 L 31 144 L 34 133 L 37 130 L 39 124 L 50 114 L 62 109 L 73 108 L 103 91 L 105 79 L 102 68 L 98 64 L 94 53 L 99 39 L 98 30 L 102 23 L 102 19 L 108 13 L 117 8 L 131 6 Z',
+    muscles: FRONT_REGIONS,
+  },
+  back: {
+    image: require('../../../assets/muscle-map-back.png'),
+    width: 257,
+    height: 652,
+    axis: 128,
+    outline:
+      'M 121 6 L 137 6 L 144 9 L 152 16 L 156 23 L 158 43 L 161 47 L 162 53 L 160 63 L 153 73 L 152 85 L 154 91 L 162 97 L 167 98 L 177 104 L 208 114 L 217 122 L 219 128 L 222 131 L 227 148 L 225 165 L 231 178 L 237 219 L 240 225 L 244 242 L 243 249 L 245 255 L 246 294 L 245 309 L 247 310 L 245 311 L 250 341 L 248 342 L 244 357 L 242 357 L 239 361 L 236 361 L 223 368 L 220 365 L 220 360 L 227 352 L 231 344 L 231 340 L 229 337 L 227 339 L 224 349 L 217 349 L 216 343 L 219 333 L 220 320 L 227 309 L 225 308 L 226 306 L 220 288 L 210 268 L 210 263 L 204 245 L 205 241 L 202 235 L 199 213 L 195 204 L 192 201 L 191 202 L 185 215 L 182 230 L 180 233 L 182 238 L 183 250 L 182 271 L 183 277 L 185 278 L 189 299 L 188 306 L 191 311 L 193 324 L 195 326 L 200 377 L 200 400 L 198 402 L 197 421 L 192 437 L 192 470 L 199 494 L 199 507 L 202 515 L 196 575 L 194 582 L 194 603 L 197 617 L 203 622 L 211 624 L 215 628 L 213 635 L 207 638 L 200 639 L 194 643 L 185 645 L 175 645 L 168 638 L 168 632 L 171 626 L 169 582 L 162 550 L 154 526 L 153 508 L 155 481 L 147 459 L 142 420 L 133 389 L 130 364 L 131 349 L 129 346 L 125 350 L 125 378 L 121 391 L 120 401 L 117 407 L 115 421 L 113 424 L 109 456 L 102 481 L 100 482 L 102 496 L 102 524 L 91 559 L 86 586 L 85 625 L 87 630 L 87 638 L 81 645 L 71 645 L 62 643 L 56 639 L 49 639 L 42 635 L 40 632 L 43 625 L 57 619 L 60 616 L 60 608 L 62 603 L 62 588 L 57 553 L 54 513 L 60 480 L 64 471 L 64 437 L 57 407 L 57 359 L 61 329 L 68 306 L 71 279 L 73 277 L 72 258 L 75 245 L 74 224 L 67 205 L 64 201 L 57 214 L 56 226 L 52 245 L 50 247 L 51 250 L 49 252 L 47 265 L 40 278 L 30 305 L 30 312 L 37 325 L 39 347 L 33 350 L 28 337 L 25 341 L 25 347 L 36 359 L 36 363 L 31 367 L 17 361 L 12 357 L 10 348 L 6 341 L 12 310 L 10 305 L 12 245 L 16 233 L 15 231 L 17 229 L 20 210 L 22 207 L 21 206 L 23 204 L 23 189 L 27 173 L 31 167 L 30 144 L 32 135 L 37 125 L 46 115 L 79 104 L 88 98 L 97 96 L 103 90 L 103 70 L 97 65 L 94 56 L 94 49 L 99 40 L 98 32 L 100 22 L 108 12 L 121 6 Z',
+    muscles: BACK_REGIONS,
+  },
 };
 
-/** Slugs desenhados em alguma das duas vistas, sem repetir. */
+/** Slugs com regiao desenhada em alguma das duas vistas, sem repetir. */
 export const DRAWN_MUSCLE_SLUGS: readonly string[] = [
-  ...new Set([...FRONT_MUSCLES, ...BACK_MUSCLES].map((muscle) => muscle.slug)),
+  ...new Set([...FRONT_REGIONS, ...BACK_REGIONS].map((muscle) => muscle.slug)),
 ];

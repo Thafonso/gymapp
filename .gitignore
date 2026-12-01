@@ -50,3 +50,6 @@ backend/.ruff_cache/
 # Variaveis de ambiente (dados sensiveis: nunca versionar)
 .env
 backend/.env
+
+# Prancha de origem do mapa muscular; o app usa os recortes em assets/muscle-map-*.png
+assets/WhatsApp Image*

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { MuscleMap, MuscleMapLegend } from '@/components/muscle-map';
-import type { BodyModel, BodyView } from '@/components/muscle-map';
+import type { BodyView } from '@/components/muscle-map';
 import {
   Badge,
   Card,
@@ -27,11 +27,6 @@ const VIEW_OPTIONS = [
   { value: 'back' as BodyView, label: 'Costas' },
 ];
 
-const MODEL_OPTIONS = [
-  { value: 'male' as BodyModel, label: 'Masculino' },
-  { value: 'female' as BodyModel, label: 'Feminino' },
-];
-
 /**
  * Mapa muscular. Sem parametros, serve para explorar: tocar num musculo
  * lista os exercicios dele. Com `splitDayId` ou `workoutId`, destaca os
@@ -42,7 +37,6 @@ export default function MapaScreen() {
   const navigation = useNavigation();
 
   const [view, setView] = useState<BodyView>('front');
-  const [model, setModel] = useState<BodyModel>('male');
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
   const { data: split } = useSplit(params.splitId);
@@ -99,16 +93,12 @@ export default function MapaScreen() {
         </Text>
       </View>
 
-      <View style={styles.controls}>
-        <SegmentedControl onChange={setView} options={VIEW_OPTIONS} value={view} />
-        <SegmentedControl onChange={setModel} options={MODEL_OPTIONS} value={model} />
-      </View>
+      <SegmentedControl onChange={setView} options={VIEW_OPTIONS} value={view} />
 
       <Card style={styles.mapCard} variant="elevated">
         <MuscleMap
           height={420}
           highlights={highlights}
-          model={model}
           onSelectMuscle={(slug) => setSelectedSlug((current) => (current === slug ? null : slug))}
           selectedSlug={selectedSlug}
           view={view}
@@ -206,9 +196,6 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.xs,
     marginBottom: spacing.lg,
-  },
-  controls: {
-    gap: spacing.md,
   },
   mapCard: {
     alignItems: 'center',

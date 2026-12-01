@@ -20,11 +20,27 @@ Pronto:
 - Histórico de treinos, volume e consistência — com folga planejada não contando como falha.
 - Progressão por exercício: 1RM estimado, recordes pessoais, volume por sessão e leitura de
   tendência que olha carga e repetições juntas.
-- Mapa muscular anatômico em SVG, frente e costas, com primários e secundários
+- Mapa muscular anatômico, frente e costas, com primários e secundários
   destacados e toque no músculo para ver os exercícios dele.
 - Backend FastAPI com as 14 tabelas do modelo de dados e migração inicial do Alembic.
 
 Ainda não existe: integração Polar (Fase 5) e Performance Intelligence (Fase 6).
+
+## Mapa muscular
+
+A figura é uma ilustração anatômica em imagem (`assets/muscle-map-front.png`
+e `muscle-map-back.png`), e cada músculo é uma região vetorial desenhada por
+cima dela em `src/components/muscle-map/paths.ts`. É a região que acende e
+que recebe o toque — a imagem em si é só o fundo.
+
+As regiões são recortadas pelo contorno do corpo, extraído do canal alfa da
+própria imagem, então o destaque nunca pinta fora da silhueta. O corpo é
+simétrico, então só o lado direito é desenhado e o esquerdo sai do
+espelhamento.
+
+Como consequência de usar imagem: o destaque é aproximado, não acompanha o
+recorte exato de cada músculo na ilustração, e existe só o modelo masculino.
+Uma versão feminina precisa de imagens próprias de frente e costas.
 
 ## Como a tendência é calculada
 
