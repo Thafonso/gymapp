@@ -116,7 +116,7 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
   },
   {
     slug: 'peck_deck',
-    name: 'Peck deck',
+    name: 'Voador na máquina (peck deck)',
     equipment: 'machine',
     type: 'isolation',
     primary: ['pectoralis_major'],
@@ -136,6 +136,23 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     equipment: 'bodyweight',
     type: 'compound',
     primary: ['pectoralis_major', 'triceps_brachii'],
+    secondary: ['anterior_deltoid'],
+  },
+
+  {
+    slug: 'supino_inclinado_maquina',
+    name: 'Supino inclinado na máquina articulada',
+    equipment: 'machine',
+    type: 'compound',
+    primary: ['pectoralis_major'],
+    secondary: ['anterior_deltoid', 'triceps_brachii'],
+  },
+  {
+    slug: 'crossover_polia_alta',
+    name: 'Crossover na polia alta',
+    equipment: 'cable',
+    type: 'isolation',
+    primary: ['pectoralis_major'],
     secondary: ['anterior_deltoid'],
   },
 
@@ -230,6 +247,48 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     secondary: ['gluteus_maximus', 'hamstrings'],
   },
 
+  {
+    slug: 'puxada_alta_neutra_fechada',
+    name: 'Puxada alta neutra fechada (triângulo)',
+    equipment: 'cable',
+    type: 'compound',
+    primary: ['latissimus_dorsi'],
+    secondary: ['biceps_brachii', 'brachialis', 'rhomboids', 'teres_major'],
+  },
+  {
+    slug: 'puxada_alta_pronada_aberta',
+    name: 'Puxada alta pronada aberta',
+    equipment: 'cable',
+    type: 'compound',
+    primary: ['latissimus_dorsi'],
+    secondary: ['biceps_brachii', 'rhomboids', 'teres_major'],
+  },
+  {
+    slug: 'remada_t_bar',
+    name: 'Remada T-Bar',
+    equipment: 'barbell',
+    type: 'compound',
+    primary: ['latissimus_dorsi', 'rhomboids'],
+    secondary: ['trapezius', 'posterior_deltoid', 'biceps_brachii', 'erector_spinae'],
+  },
+  {
+    slug: 'remada_maquina_peito_apoiado',
+    name: 'Remada na máquina com peito apoiado',
+    equipment: 'machine',
+    type: 'compound',
+    primary: ['latissimus_dorsi', 'rhomboids'],
+    secondary: ['trapezius', 'posterior_deltoid', 'biceps_brachii'],
+  },
+  {
+    slug: 'remada_baixa_unilateral_maquina',
+    name: 'Remada baixa unilateral na máquina',
+    equipment: 'machine',
+    type: 'compound',
+    unilateral: true,
+    primary: ['latissimus_dorsi'],
+    secondary: ['rhomboids', 'biceps_brachii', 'posterior_deltoid'],
+  },
+
   // Ombros
   {
     slug: 'desenvolvimento_militar_barra',
@@ -287,6 +346,48 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     secondary: ['biceps_brachii'],
   },
 
+  {
+    slug: 'elevacao_lateral_sentado',
+    name: 'Elevação lateral sentado com halteres',
+    equipment: 'dumbbell',
+    type: 'isolation',
+    primary: ['lateral_deltoid'],
+    secondary: ['trapezius'],
+  },
+  {
+    slug: 'elevacao_lateral_polia',
+    name: 'Elevação lateral na polia',
+    equipment: 'cable',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['lateral_deltoid'],
+    secondary: ['trapezius'],
+  },
+  {
+    slug: 'elevacao_lateral_maquina',
+    name: 'Elevação lateral na máquina',
+    equipment: 'machine',
+    type: 'isolation',
+    primary: ['lateral_deltoid'],
+    secondary: ['trapezius'],
+  },
+  {
+    slug: 'elevacao_frontal_polia_unilateral',
+    name: 'Elevação frontal na polia (unilateral)',
+    equipment: 'cable',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['anterior_deltoid'],
+  },
+  {
+    slug: 'desenvolvimento_maquina_neutro',
+    name: 'Desenvolvimento de ombros na máquina (pegada neutra)',
+    equipment: 'machine',
+    type: 'compound',
+    primary: ['anterior_deltoid', 'lateral_deltoid'],
+    secondary: ['triceps_brachii', 'trapezius'],
+  },
+
   // Biceps
   {
     slug: 'rosca_direta_barra',
@@ -338,6 +439,32 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     secondary: ['brachialis'],
   },
 
+  {
+    slug: 'rosca_scott_maquina',
+    name: 'Rosca scott na máquina',
+    equipment: 'machine',
+    type: 'isolation',
+    primary: ['biceps_brachii'],
+    secondary: ['brachialis'],
+  },
+  {
+    slug: 'rosca_bayesiana_polia',
+    name: 'Rosca bayesiana na polia',
+    equipment: 'cable',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['biceps_brachii'],
+    secondary: ['brachialis'],
+  },
+  {
+    slug: 'rosca_martelo_sentado',
+    name: 'Rosca martelo sentado',
+    equipment: 'dumbbell',
+    type: 'isolation',
+    primary: ['brachialis', 'biceps_brachii'],
+    secondary: ['forearm_flexors'],
+  },
+
   // Triceps
   {
     slug: 'triceps_polia_corda',
@@ -377,6 +504,30 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     secondary: ['anterior_deltoid'],
   },
 
+  {
+    slug: 'triceps_frances_unilateral',
+    name: 'Tríceps francês unilateral',
+    equipment: 'dumbbell',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['triceps_brachii'],
+  },
+  {
+    slug: 'triceps_pulley_barra_v',
+    name: 'Tríceps na polia (barra V)',
+    equipment: 'cable',
+    type: 'isolation',
+    primary: ['triceps_brachii'],
+  },
+  {
+    slug: 'triceps_pulley_unilateral',
+    name: 'Tríceps na polia unilateral',
+    equipment: 'cable',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['triceps_brachii'],
+  },
+
   // Pernas
   {
     slug: 'agachamento_livre',
@@ -396,7 +547,7 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
   },
   {
     slug: 'leg_press',
-    name: 'Leg press',
+    name: 'Leg press 45°',
     equipment: 'machine',
     type: 'compound',
     primary: ['quadriceps', 'gluteus_maximus'],
@@ -488,6 +639,97 @@ export const CATALOG_EXERCISES: readonly CatalogExercise[] = [
     type: 'isolation',
     primary: ['soleus'],
     secondary: ['gastrocnemius'],
+  },
+
+  {
+    slug: 'agachamento_pendulo',
+    name: 'Agachamento pêndulo',
+    equipment: 'machine',
+    type: 'compound',
+    primary: ['quadriceps', 'gluteus_maximus'],
+    secondary: ['hamstrings', 'adductors'],
+  },
+  {
+    slug: 'agachamento_smith_inclinado',
+    name: 'Agachamento no Smith inclinado',
+    equipment: 'smith',
+    type: 'compound',
+    primary: ['quadriceps', 'gluteus_maximus'],
+    secondary: ['hamstrings', 'adductors'],
+  },
+  {
+    slug: 'agachamento_bulgaro_smith',
+    name: 'Agachamento búlgaro no Smith',
+    equipment: 'smith',
+    type: 'compound',
+    unilateral: true,
+    primary: ['quadriceps', 'gluteus_maximus'],
+    secondary: ['hamstrings', 'gluteus_medius'],
+  },
+  {
+    slug: 'leg_press_horizontal',
+    name: 'Leg press horizontal',
+    equipment: 'machine',
+    type: 'compound',
+    primary: ['quadriceps', 'gluteus_maximus'],
+    secondary: ['hamstrings', 'adductors'],
+  },
+  {
+    slug: 'flexora_vertical',
+    name: 'Flexora vertical',
+    equipment: 'machine',
+    type: 'isolation',
+    unilateral: true,
+    primary: ['hamstrings'],
+    secondary: ['gastrocnemius'],
+  },
+  {
+    slug: 'rdl_barra',
+    name: 'Levantamento terra romeno (RDL)',
+    equipment: 'barbell',
+    type: 'compound',
+    primary: ['hamstrings', 'gluteus_maximus'],
+    secondary: ['erector_spinae', 'latissimus_dorsi', 'forearm_flexors'],
+  },
+  {
+    slug: 'elevacao_pelvica_smith',
+    name: 'Elevação pélvica no Smith',
+    equipment: 'smith',
+    type: 'compound',
+    primary: ['gluteus_maximus'],
+    secondary: ['hamstrings'],
+  },
+  {
+    slug: 'panturrilha_smith_step',
+    name: 'Panturrilha no Smith com step',
+    equipment: 'smith',
+    type: 'isolation',
+    primary: ['gastrocnemius'],
+    secondary: ['soleus'],
+  },
+  {
+    slug: 'panturrilha_leg_press_45',
+    name: 'Panturrilha no leg press 45°',
+    equipment: 'machine',
+    type: 'isolation',
+    primary: ['gastrocnemius'],
+    secondary: ['soleus'],
+  },
+  {
+    slug: 'panturrilha_leg_press_horizontal',
+    name: 'Panturrilha no leg press horizontal',
+    equipment: 'machine',
+    type: 'isolation',
+    primary: ['gastrocnemius'],
+    secondary: ['soleus'],
+  },
+  {
+    slug: 'panturrilha_hack',
+    name: 'Panturrilha no hack 60°',
+    equipment: 'machine',
+    type: 'isolation',
+    primary: ['gastrocnemius'],
+    secondary: ['soleus'],
   },
 
   // Core

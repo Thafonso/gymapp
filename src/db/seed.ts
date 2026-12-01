@@ -6,7 +6,7 @@ import { CATALOG_EXERCISES, CATALOG_MUSCLES, catalogExerciseId } from '@/data/ca
  * Suba este numero sempre que o catalogo em `src/data/catalog.ts` mudar.
  * Enquanto a versao gravada for igual, o seed nao roda de novo.
  */
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;
 
 const CATALOG_VERSION_KEY = 'catalog_version';
 
