@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { MuscleRole } from '@/domain/exercise';
 import {
   createCustomExercise,
   getExercise,
   listExercises,
+  listExercisesForMuscle,
   listMuscleGroups,
   type CreateExerciseInput,
   type ExerciseFilter,
@@ -43,5 +45,14 @@ export function useCreateExercise() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['exercises'] });
     },
+  });
+}
+
+/** Exercicios que trabalham um musculo — usado ao tocar no mapa muscular. */
+export function useExercisesForMuscle(muscleGroupId: string | undefined, role?: MuscleRole) {
+  return useQuery({
+    queryKey: ['exercises-for-muscle', muscleGroupId ?? '', role ?? null],
+    queryFn: () => listExercisesForMuscle(muscleGroupId as string, role),
+    enabled: muscleGroupId !== undefined && muscleGroupId !== '',
   });
 }

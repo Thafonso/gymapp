@@ -108,6 +108,12 @@ export default function TreinoScreen() {
         />
         <Button
           fullWidth
+          label="Mapa muscular"
+          onPress={() => router.push('/mapa')}
+          variant="secondary"
+        />
+        <Button
+          fullWidth
           label="Catálogo de exercícios"
           onPress={() => router.push('/exercicios')}
           variant="ghost"

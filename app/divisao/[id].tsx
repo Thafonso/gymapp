@@ -219,6 +219,20 @@ export default function DivisaoScreen() {
               variant="primary"
             />
           </View>
+
+          {day.exercises.length > 0 && (
+            <Button
+              label="Ver mapa muscular"
+              onPress={() =>
+                router.push({
+                  pathname: '/mapa',
+                  params: { splitId: id, splitDayId: day.id },
+                })
+              }
+              size="sm"
+              variant="ghost"
+            />
+          )}
         </View>
       ))}
 

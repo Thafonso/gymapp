@@ -7,7 +7,7 @@ da pulseira Polar.
 O escopo completo está em [claude.md](claude.md). Este README cobre apenas como
 rodar o que já existe.
 
-## Estado atual — Fases 1 a 3
+## Estado atual — Fases 1 a 4
 
 Pronto:
 
@@ -20,10 +20,11 @@ Pronto:
 - Histórico de treinos, volume e consistência — com folga planejada não contando como falha.
 - Progressão por exercício: 1RM estimado, recordes pessoais, volume por sessão e leitura de
   tendência que olha carga e repetições juntas.
+- Mapa muscular anatômico em SVG, frente e costas, com primários e secundários
+  destacados e toque no músculo para ver os exercícios dele.
 - Backend FastAPI com as 14 tabelas do modelo de dados e migração inicial do Alembic.
 
-Ainda não existe: mapa muscular (Fase 4), integração Polar (Fase 5) e
-Performance Intelligence (Fase 6).
+Ainda não existe: integração Polar (Fase 5) e Performance Intelligence (Fase 6).
 
 ## Como a tendência é calculada
 
@@ -116,6 +117,7 @@ src/
   theme/          tokens do design system
   components/ui/  componentes visuais reutilizáveis
   components/charts/
+  components/muscle-map/
   components/workout/
   components/icons/
   domain/         regras de negócio puras (testáveis, sem UI)

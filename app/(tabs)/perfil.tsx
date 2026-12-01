@@ -96,6 +96,13 @@ export default function PerfilScreen() {
         />
         <Divider spacingY="none" />
         <ListRow
+          onPress={() => router.push('/mapa')}
+          showChevron
+          subtitle="Músculos e exercícios relacionados"
+          title="Mapa muscular"
+        />
+        <Divider spacingY="none" />
+        <ListRow
           onPress={() => router.push('/historico')}
           showChevron
           subtitle="Treinos concluídos"

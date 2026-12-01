@@ -148,6 +148,14 @@ export default function TreinoAtivoScreen() {
           size="md"
           variant="secondary"
         />
+        {workout.exercises.length > 0 && (
+          <Button
+            label="Ver mapa muscular"
+            onPress={() => router.push({ pathname: '/mapa', params: { workoutId } })}
+            size="md"
+            variant="ghost"
+          />
+        )}
         <Button
           fullWidth
           haptic

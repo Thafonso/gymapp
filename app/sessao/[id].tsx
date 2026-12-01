@@ -1,7 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Card, Divider, EmptyState, Screen, SectionHeader, Text } from '@/components/ui';
+import { MuscleMap, MuscleMapLegend } from '@/components/muscle-map';
+import type { BodyView } from '@/components/muscle-map';
+import { Badge, Card, Chip, Divider, EmptyState, Screen, SectionHeader, Text } from '@/components/ui';
 import { fromDateKey } from '@/domain/dates';
 import { describePrimaryMuscles } from '@/domain/exercise';
 import {
@@ -13,6 +16,7 @@ import {
   totalVolume,
 } from '@/domain/volume';
 import { WORKOUT_STATUS_LABELS } from '@/domain/workout';
+import { countEmphasis, highlightsForExercises } from '@/domain/muscleMap';
 import { useWorkout } from '@/hooks/useWorkoutData';
 import { formatDuration } from '@/lib/number';
 import { spacing } from '@/theme';
@@ -20,6 +24,13 @@ import { spacing } from '@/theme';
 export default function SessaoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: workout, isLoading } = useWorkout(id);
+  const [view, setView] = useState<BodyView>('front');
+
+  const highlights = useMemo(
+    () => highlightsForExercises((workout?.exercises ?? []).map((entry) => entry.exercise)),
+    [workout],
+  );
+  const counts = countEmphasis(highlights);
 
   if (isLoading) {
     return (
@@ -68,6 +79,20 @@ export default function SessaoScreen() {
         <Stat label="Trabalho" value={String(workingSetCount)} />
         <Stat label="Volume" value={`${Math.round(sessionVolume).toLocaleString('pt-BR')} kg`} />
       </Card>
+
+      {workout.exercises.length > 0 && (
+        <>
+          <SectionHeader subtitle="Primários e secundários" title="Músculos trabalhados" />
+          <Card style={styles.mapCard}>
+            <View style={styles.mapViews}>
+              <Chip label="Frente" onPress={() => setView('front')} selected={view === 'front'} />
+              <Chip label="Costas" onPress={() => setView('back')} selected={view === 'back'} />
+            </View>
+            <MuscleMap height={320} highlights={highlights} view={view} />
+            <MuscleMapLegend primaryCount={counts.primary} secondaryCount={counts.secondary} />
+          </Card>
+        </>
+      )}
 
       {workout.exercises.length === 0 ? (
         <View style={styles.empty}>
@@ -182,6 +207,14 @@ const styles = StyleSheet.create({
   },
   empty: {
     marginTop: spacing.xl,
+  },
+  mapCard: {
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  mapViews: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   exerciseCard: {
     overflow: 'hidden',

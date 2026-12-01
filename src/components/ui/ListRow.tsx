@@ -17,6 +17,8 @@ export interface ListRowProps {
   showChevron?: boolean;
   disabled?: boolean;
   selected?: boolean;
+  /** Linhas do titulo antes de truncar. Nomes longos precisam de duas. */
+  titleLines?: number;
 }
 
 export function ListRow({
@@ -30,6 +32,7 @@ export function ListRow({
   showChevron = false,
   disabled = false,
   selected = false,
+  titleLines = 1,
 }: ListRowProps) {
   const interactive = onPress !== undefined || onLongPress !== undefined;
 
@@ -37,7 +40,7 @@ export function ListRow({
     <>
       {leading}
       <View style={styles.texts}>
-        <Text numberOfLines={1} variant="bodyMedium">
+        <Text numberOfLines={titleLines} variant="bodyMedium">
           {title}
         </Text>
         {subtitle !== undefined && (
