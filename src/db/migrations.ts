@@ -127,6 +127,40 @@ export const MIGRATIONS: readonly Migration[] = [
       )`,
     ],
   },
+
+  {
+    version: 2,
+    name: 'tipo de serie (feeder, work, top)',
+    statements: [
+      // O SQLite nao troca uma coluna no lugar, entao a tabela e reconstruida.
+      // `is_warmup` vira `set_type`: aquecimento continua aquecimento e todo
+      // o resto passa a contar como serie de trabalho.
+      `CREATE TABLE exercise_sets_v2 (
+        id TEXT PRIMARY KEY NOT NULL,
+        workout_exercise_id TEXT NOT NULL REFERENCES workout_exercises (id) ON DELETE CASCADE,
+        set_number INTEGER NOT NULL CHECK (set_number >= 1),
+        weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg >= 0),
+        repetitions INTEGER CHECK (repetitions IS NULL OR repetitions >= 0),
+        rpe REAL CHECK (rpe IS NULL OR (rpe >= 1 AND rpe <= 10)),
+        rir INTEGER CHECK (rir IS NULL OR (rir >= 0 AND rir <= 10)),
+        set_type TEXT NOT NULL DEFAULT 'work'
+          CHECK (set_type IN ('warmup', 'feeder', 'work', 'top')),
+        completed_at TEXT,
+        UNIQUE (workout_exercise_id, set_number)
+      )`,
+
+      `INSERT INTO exercise_sets_v2
+         (id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, set_type, completed_at)
+       SELECT id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir,
+              CASE WHEN is_warmup = 1 THEN 'warmup' ELSE 'work' END,
+              completed_at
+       FROM exercise_sets`,
+
+      `DROP TABLE exercise_sets`,
+      `ALTER TABLE exercise_sets_v2 RENAME TO exercise_sets`,
+      `CREATE INDEX ix_exercise_sets_workout_exercise ON exercise_sets (workout_exercise_id)`,
+    ],
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.reduce(

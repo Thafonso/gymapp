@@ -71,7 +71,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     minHeight: minTouchSize,
-    paddingHorizontal: spacing.lg,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
   },
   fieldError: {
     borderColor: palette.danger,
@@ -80,6 +81,7 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: palette.text,
     flex: 1,
+    minWidth: 0,
     paddingVertical: spacing.md,
   },
   inputCentered: {

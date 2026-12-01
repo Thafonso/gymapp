@@ -11,7 +11,7 @@ import type {
   ExerciseType,
   MuscleGroup,
 } from '@/domain/exercise';
-import { setVolume } from '@/domain/volume';
+import { isWorkingSet, setVolume, type SetType } from '@/domain/volume';
 import type {
   LastPerformance,
   LoggedSet,
@@ -55,7 +55,7 @@ interface SetRow {
   repetitions: number | null;
   rpe: number | null;
   rir: number | null;
-  is_warmup: number;
+  set_type: string;
   completed_at: string | null;
 }
 
@@ -87,7 +87,7 @@ function toSet(row: SetRow): LoggedSet {
     repetitions: row.repetitions,
     rpe: row.rpe,
     rir: row.rir,
-    isWarmup: row.is_warmup === 1,
+    setType: row.set_type as SetType,
     completedAt: row.completed_at,
   };
 }
@@ -163,7 +163,7 @@ export async function getWorkout(workoutId: string): Promise<Workout | null> {
     exerciseRows.length === 0
       ? []
       : await db.getAllAsync<SetRow>(
-          `SELECT id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, is_warmup, completed_at
+          `SELECT id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, set_type, completed_at
            FROM exercise_sets
            WHERE workout_exercise_id IN (${exerciseRows.map(() => '?').join(', ')})
            ORDER BY set_number`,
@@ -320,7 +320,7 @@ export interface LogSetInput {
   repetitions?: number | null;
   rpe?: number | null;
   rir?: number | null;
-  isWarmup?: boolean;
+  setType?: SetType;
 }
 
 /** Registra a proxima serie do exercicio dentro do treino. */
@@ -336,9 +336,11 @@ export async function logSet(input: LogSetInput): Promise<LoggedSet> {
   const setNumber = row?.next ?? 1;
   const completedAt = new Date().toISOString();
 
+  const setType: SetType = input.setType ?? 'work';
+
   await db.runAsync(
     `INSERT INTO exercise_sets
-       (id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, is_warmup, completed_at)
+       (id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, set_type, completed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     input.workoutExerciseId,
@@ -347,7 +349,7 @@ export async function logSet(input: LogSetInput): Promise<LoggedSet> {
     input.repetitions ?? null,
     input.rpe ?? null,
     input.rir ?? null,
-    input.isWarmup === true ? 1 : 0,
+    setType,
     completedAt,
   );
 
@@ -358,7 +360,7 @@ export async function logSet(input: LogSetInput): Promise<LoggedSet> {
     repetitions: input.repetitions ?? null,
     rpe: input.rpe ?? null,
     rir: input.rir ?? null,
-    isWarmup: input.isWarmup === true,
+    setType,
     completedAt,
   };
 }
@@ -370,13 +372,13 @@ export async function updateSet(
   const db = await getDatabase();
   await db.runAsync(
     `UPDATE exercise_sets
-        SET weight_kg = ?, repetitions = ?, rpe = ?, rir = ?, is_warmup = ?
+        SET weight_kg = ?, repetitions = ?, rpe = ?, rir = ?, set_type = ?
       WHERE id = ?`,
     changes.weightKg ?? null,
     changes.repetitions ?? null,
     changes.rpe ?? null,
     changes.rir ?? null,
-    changes.isWarmup === true ? 1 : 0,
+    changes.setType ?? 'work',
     setId,
   );
 }
@@ -485,10 +487,10 @@ export async function listWorkoutSummaries(
     workout_id: string;
     weight_kg: number | null;
     repetitions: number | null;
-    is_warmup: number;
+    set_type: string;
     is_unilateral: number;
   }>(
-    `SELECT we.workout_id, s.weight_kg, s.repetitions, s.is_warmup, e.is_unilateral
+    `SELECT we.workout_id, s.weight_kg, s.repetitions, s.set_type, e.is_unilateral
      FROM exercise_sets s
      JOIN workout_exercises we ON we.id = s.workout_exercise_id
      JOIN exercises e ON e.id = we.exercise_id
@@ -499,13 +501,13 @@ export async function listWorkoutSummaries(
   const stats = new Map<string, { setCount: number; volume: number }>();
   for (const set of setRows) {
     const current = stats.get(set.workout_id) ?? { setCount: 0, volume: 0 };
-    const isWarmup = set.is_warmup === 1;
+    const setType = set.set_type as SetType;
     const volume = setVolume(
-      { weightKg: set.weight_kg, repetitions: set.repetitions, isWarmup },
+      { weightKg: set.weight_kg, repetitions: set.repetitions, setType },
       { isUnilateral: set.is_unilateral === 1 },
     );
     stats.set(set.workout_id, {
-      setCount: current.setCount + (isWarmup ? 0 : 1),
+      setCount: current.setCount + (isWorkingSet(setType) ? 1 : 0),
       volume: current.volume + volume,
     });
   }
@@ -585,7 +587,7 @@ export async function getLastPerformance(
   }
 
   const setRows = await db.getAllAsync<SetRow>(
-    `SELECT id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, is_warmup, completed_at
+    `SELECT id, workout_exercise_id, set_number, weight_kg, repetitions, rpe, rir, set_type, completed_at
      FROM exercise_sets WHERE workout_exercise_id = ? ORDER BY set_number`,
     row.workout_exercise_id,
   );

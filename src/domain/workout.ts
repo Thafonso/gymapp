@@ -83,7 +83,7 @@ export interface WorkoutSummary {
   status: WorkoutStatus;
   durationSeconds: number | null;
   exerciseCount: number;
-  /** Series de trabalho registradas (aquecimento fora). */
+  /** Series de trabalho (work e top); aquecimento e feeder ficam de fora. */
   setCount: number;
   totalVolumeKg: number;
 }

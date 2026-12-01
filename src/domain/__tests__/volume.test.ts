@@ -1,25 +1,76 @@
 import {
   bestSet,
+  countsForVolume,
+  countWorkingSets,
   estimateOneRepMax,
   formatRepsSequence,
   formatVolume,
   formatWeight,
   heaviestWeight,
+  isWorkingSet,
   percentChange,
+  SET_TYPE_LABELS,
+  SET_TYPE_PRESCRIBED_RIR,
+  SET_TYPE_SHORT_LABELS,
+  SET_TYPES,
   setOneRepMax,
   setVolume,
   totalRepetitions,
   totalVolume,
   workingSets,
   type PerformedSet,
+  type SetType,
 } from '../volume';
 
-function set(weightKg: number | null, repetitions: number | null, isWarmup = false): PerformedSet {
-  return { weightKg, repetitions, isWarmup };
+function set(
+  weightKg: number | null,
+  repetitions: number | null,
+  setType: SetType = 'work',
+): PerformedSet {
+  return { weightKg, repetitions, setType };
 }
 
 /** Exemplo do claude.md: supino reto, 30 kg, 10 / 10 / 8. */
 const SUPINO: PerformedSet[] = [set(30, 10), set(30, 10), set(30, 8)];
+
+/** Como o protocolo monta um exercicio: 2 feeders, 1 workset, 1 topset. */
+const PROTOCOLO: PerformedSet[] = [
+  set(20, 10, 'warmup'),
+  set(25, 10, 'feeder'),
+  set(27.5, 10, 'feeder'),
+  set(30, 10, 'work'),
+  set(32.5, 8, 'top'),
+];
+
+describe('classificacao dos tipos de serie', () => {
+  it('aquecimento nao conta volume; feeder conta', () => {
+    expect(countsForVolume('warmup')).toBe(false);
+    expect(countsForVolume('feeder')).toBe(true);
+    expect(countsForVolume('work')).toBe(true);
+    expect(countsForVolume('top')).toBe(true);
+  });
+
+  it('so work e top sao serie de trabalho', () => {
+    expect(isWorkingSet('warmup')).toBe(false);
+    expect(isWorkingSet('feeder')).toBe(false);
+    expect(isWorkingSet('work')).toBe(true);
+    expect(isWorkingSet('top')).toBe(true);
+  });
+
+  it('todo tipo tem rotulo longo e curto', () => {
+    for (const type of SET_TYPES) {
+      expect(SET_TYPE_LABELS[type]).toBeTruthy();
+      expect(SET_TYPE_SHORT_LABELS[type]).toBeTruthy();
+    }
+  });
+
+  it('prescreve RIR apenas para work e top', () => {
+    expect(SET_TYPE_PRESCRIBED_RIR.warmup).toBeNull();
+    expect(SET_TYPE_PRESCRIBED_RIR.feeder).toBeNull();
+    expect(SET_TYPE_PRESCRIBED_RIR.work).toBe('1 a 2 RIR');
+    expect(SET_TYPE_PRESCRIBED_RIR.top).toBe('0 RIR');
+  });
+});
 
 describe('setVolume', () => {
   it('multiplica carga por repeticoes', () => {
@@ -27,8 +78,12 @@ describe('setVolume', () => {
   });
 
   it('ignora aquecimento por padrao', () => {
-    expect(setVolume(set(20, 12, true))).toBe(0);
-    expect(setVolume(set(20, 12, true), { includeWarmup: true })).toBe(240);
+    expect(setVolume(set(20, 12, 'warmup'))).toBe(0);
+    expect(setVolume(set(20, 12, 'warmup'), { includeWarmup: true })).toBe(240);
+  });
+
+  it('conta feeder, que move carga de verdade', () => {
+    expect(setVolume(set(25, 10, 'feeder'))).toBe(250);
   });
 
   it('dobra o volume em exercicio unilateral', () => {
@@ -56,8 +111,9 @@ describe('totalVolume', () => {
     expect(totalVolume(SUPINO)).toBe(840);
   });
 
-  it('nao conta o aquecimento', () => {
-    expect(totalVolume([set(20, 15, true), ...SUPINO])).toBe(840);
+  it('nao conta o aquecimento, mas conta os feeders', () => {
+    // 250 + 275 + 300 + 260, sem os 200 do aquecimento.
+    expect(totalVolume(PROTOCOLO)).toBe(1085);
   });
 
   it('e zero sem series', () => {
@@ -69,14 +125,25 @@ describe('totalVolume', () => {
   });
 });
 
-describe('totalRepetitions / workingSets', () => {
-  it('soma repeticoes de trabalho', () => {
-    expect(totalRepetitions(SUPINO)).toBe(28);
-    expect(totalRepetitions([set(20, 15, true), ...SUPINO])).toBe(28);
+describe('contagem de series', () => {
+  it('conta apenas work e top como trabalho', () => {
+    expect(countWorkingSets(PROTOCOLO)).toBe(2);
+    expect(countWorkingSets(SUPINO)).toBe(3);
   });
 
-  it('descarta series incompletas e aquecimento', () => {
-    expect(workingSets([set(20, 10, true), set(null, 10), set(30, 8)])).toHaveLength(1);
+  it('workingSets descarta feeder, aquecimento e serie incompleta', () => {
+    expect(workingSets([...PROTOCOLO, set(null, 10, 'work')])).toHaveLength(2);
+  });
+});
+
+describe('totalRepetitions', () => {
+  it('soma repeticoes sem o aquecimento', () => {
+    expect(totalRepetitions(SUPINO)).toBe(28);
+    expect(totalRepetitions(PROTOCOLO)).toBe(38);
+  });
+
+  it('inclui o aquecimento quando pedido', () => {
+    expect(totalRepetitions(PROTOCOLO, { includeWarmup: true })).toBe(48);
   });
 });
 
@@ -101,8 +168,11 @@ describe('estimateOneRepMax', () => {
     expect(estimateOneRepMax(Number.NaN, 5)).toBeNull();
   });
 
-  it('nao estima para serie de aquecimento', () => {
-    expect(setOneRepMax(set(100, 5, true))).toBeNull();
+  it('nao estima a partir de aquecimento nem de feeder', () => {
+    // Feeder e proposital longe da falha: estimar 1RM dali subestima a forca.
+    expect(setOneRepMax(set(100, 5, 'warmup'))).toBeNull();
+    expect(setOneRepMax(set(100, 5, 'feeder'))).toBeNull();
+    expect(setOneRepMax(set(100, 5, 'work'))).not.toBeNull();
   });
 });
 
@@ -113,8 +183,12 @@ describe('bestSet', () => {
     expect(best).toEqual(set(100, 5));
   });
 
-  it('ignora aquecimento e series incompletas', () => {
-    expect(bestSet([set(200, 5, true), set(null, 10)])).toBeNull();
+  it('ignora feeder mesmo com carga alta', () => {
+    expect(bestSet([set(200, 5, 'feeder'), set(100, 5, 'work')])).toEqual(set(100, 5, 'work'));
+  });
+
+  it('devolve null sem serie de trabalho valida', () => {
+    expect(bestSet([set(200, 5, 'warmup'), set(null, 10)])).toBeNull();
   });
 
   it('devolve null sem series', () => {
@@ -124,7 +198,11 @@ describe('bestSet', () => {
 
 describe('heaviestWeight', () => {
   it('pega a maior carga de trabalho', () => {
-    expect(heaviestWeight([set(30, 10), set(35, 6), set(40, 12, true)])).toBe(35);
+    expect(heaviestWeight([set(30, 10), set(35, 6), set(40, 12, 'warmup')])).toBe(35);
+  });
+
+  it('ignora feeder', () => {
+    expect(heaviestWeight(PROTOCOLO)).toBe(32.5);
   });
 
   it('devolve null quando nao ha serie valida', () => {
@@ -160,8 +238,12 @@ describe('formatacao', () => {
     expect(formatRepsSequence(SUPINO)).toBe('10 / 10 / 8');
   });
 
-  it('marca repeticao ausente e ignora aquecimento', () => {
-    expect(formatRepsSequence([set(20, 12, true), set(30, 10), set(30, null)])).toBe('10 / —');
+  it('inclui feeder e exclui aquecimento na sequencia', () => {
+    expect(formatRepsSequence(PROTOCOLO)).toBe('10 / 10 / 10 / 8');
+  });
+
+  it('marca repeticao ausente', () => {
+    expect(formatRepsSequence([set(20, 12, 'warmup'), set(30, 10), set(30, null)])).toBe('10 / —');
   });
 
   it('devolve travessao sem series', () => {

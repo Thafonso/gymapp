@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, EmptyState, Screen, SectionHeader, Text } from '@/components/ui';
 import { ExerciseLogCard } from '@/components/workout/ExerciseLogCard';
-import { totalVolume } from '@/domain/volume';
+import { countWorkingSets, totalVolume } from '@/domain/volume';
 import {
   useActiveWorkout,
   useDiscardWorkout,
@@ -51,15 +51,16 @@ export default function TreinoAtivoScreen() {
     0,
   );
   const loggedSets = workout.exercises.reduce(
-    (sum, entry) => sum + entry.sets.filter((set) => !set.isWarmup).length,
+    (sum, entry) => sum + countWorkingSets(entry.sets),
     0,
   );
 
   async function handleFinish() {
     if (loggedSets === 0) {
       const discard = await confirmAction({
-        title: 'Nenhuma série registrada',
-        message: 'Um treino sem série não entra no histórico. Descartar?',
+        title: 'Nenhuma série de trabalho',
+        message:
+          'Só aquecimento e feeder foram registrados. Um treino sem série de trabalho não entra no histórico. Descartar?',
         confirmLabel: 'Descartar',
         cancelLabel: 'Continuar treinando',
         destructive: true,
@@ -72,7 +73,7 @@ export default function TreinoAtivoScreen() {
 
     const confirmed = await confirmAction({
       title: 'Encerrar treino',
-      message: `${loggedSets} série(s) registradas. Encerrar agora?`,
+      message: `${loggedSets} série(s) de trabalho registradas. Encerrar agora?`,
       confirmLabel: 'Encerrar',
     });
     if (confirmed) {
@@ -106,7 +107,7 @@ export default function TreinoAtivoScreen() {
 
         <View style={styles.summaryStats}>
           <SummaryStat label="Tempo" value={formatDuration(elapsed)} />
-          <SummaryStat label="Séries" value={String(loggedSets)} />
+          <SummaryStat label="Trabalho" value={String(loggedSets)} />
           <SummaryStat
             label="Volume"
             value={`${Math.round(sessionVolume).toLocaleString('pt-BR')} kg`}

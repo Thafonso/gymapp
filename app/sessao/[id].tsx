@@ -4,7 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { Badge, Card, Divider, EmptyState, Screen, SectionHeader, Text } from '@/components/ui';
 import { fromDateKey } from '@/domain/dates';
 import { describePrimaryMuscles } from '@/domain/exercise';
-import { formatRepsSequence, formatWeight, heaviestWeight, totalVolume } from '@/domain/volume';
+import {
+  countWorkingSets,
+  formatRepsSequence,
+  formatWeight,
+  heaviestWeight,
+  SET_TYPE_SHORT_LABELS,
+  totalVolume,
+} from '@/domain/volume';
 import { WORKOUT_STATUS_LABELS } from '@/domain/workout';
 import { useWorkout } from '@/hooks/useWorkoutData';
 import { formatDuration } from '@/lib/number';
@@ -35,7 +42,7 @@ export default function SessaoScreen() {
     0,
   );
   const workingSetCount = workout.exercises.reduce(
-    (sum, entry) => sum + entry.sets.filter((set) => !set.isWarmup).length,
+    (sum, entry) => sum + countWorkingSets(entry.sets),
     0,
   );
 
@@ -58,7 +65,7 @@ export default function SessaoScreen() {
 
       <Card style={styles.stats} variant="elevated">
         <Stat label="Duração" value={formatDuration(workout.durationSeconds)} />
-        <Stat label="Séries" value={String(workingSetCount)} />
+        <Stat label="Trabalho" value={String(workingSetCount)} />
         <Stat label="Volume" value={`${Math.round(sessionVolume).toLocaleString('pt-BR')} kg`} />
       </Card>
 
@@ -95,7 +102,10 @@ export default function SessaoScreen() {
                     <Divider spacingY="none" />
                     <View style={styles.setRow}>
                       <Text color="tertiary" style={styles.setNumber} tabular variant="caption">
-                        {set.isWarmup ? 'Aq.' : `${set.setNumber}ª`}
+                        {`${set.setNumber}ª`}
+                      </Text>
+                      <Text color="tertiary" style={styles.setType} variant="label">
+                        {SET_TYPE_SHORT_LABELS[set.setType]}
                       </Text>
                       <Text style={styles.setCell} tabular variant="body">
                         {set.weightKg === null ? '—' : `${formatWeight(set.weightKg)} kg`}
@@ -103,9 +113,9 @@ export default function SessaoScreen() {
                       <Text color="secondary" style={styles.setCell} tabular variant="body">
                         {set.repetitions === null ? '—' : `${set.repetitions} reps`}
                       </Text>
-                      {set.rpe !== null && set.rpe !== undefined && (
+                      {set.rir !== null && set.rir !== undefined && (
                         <Text color="tertiary" tabular variant="caption">
-                          {`RPE ${set.rpe}`}
+                          {`${set.rir} RIR`}
                         </Text>
                       )}
                     </View>
@@ -188,7 +198,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   setNumber: {
-    width: 28,
+    width: 24,
+  },
+  setType: {
+    width: 20,
   },
   setCell: {
     flex: 1,

@@ -1,15 +1,28 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Card, Divider, Input, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Divider, Input, Text } from '@/components/ui';
 import { relativeDayLabel, toDateKey } from '@/domain/dates';
 import { describePrimaryMuscles } from '@/domain/exercise';
-import { formatRepsSequence, formatWeight, heaviestWeight, totalVolume } from '@/domain/volume';
+import {
+  countWorkingSets,
+  formatRepsSequence,
+  formatWeight,
+  heaviestWeight,
+  SET_TYPE_CHIP_LABELS,
+  SET_TYPE_LABELS,
+  SET_TYPE_PRESCRIBED_RIR,
+  SET_TYPE_SHORT_LABELS,
+  SET_TYPES,
+  totalVolume,
+  workingSets,
+  type SetType,
+} from '@/domain/volume';
 import type { LoggedSet, WorkoutExerciseEntry } from '@/domain/workout';
 import { useDeleteSet, useLastPerformance, useLogSet } from '@/hooks/useWorkoutData';
 import { confirmAction, errorMessage, notify } from '@/lib/dialogs';
 import { parseDecimal, parseInteger } from '@/lib/number';
-import { palette, spacing } from '@/theme';
+import { palette, radius, spacing } from '@/theme';
 
 export interface ExerciseLogCardProps {
   workoutId: string;
@@ -17,6 +30,9 @@ export interface ExerciseLogCardProps {
   position: number;
   onRemove: () => void;
 }
+
+/** Opcoes rapidas de RIR. `null` = nao informado. */
+const RIR_OPTIONS: (number | null)[] = [null, 0, 1, 2, 3, 4];
 
 /**
  * Registro de series de um exercicio durante o treino.
@@ -36,14 +52,19 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
 
   const [weight, setWeight] = useState(suggestedWeight === null ? '' : formatWeight(suggestedWeight));
   const [reps, setReps] = useState(suggestedReps === null ? '' : String(suggestedReps));
-  const [isWarmup, setIsWarmup] = useState(false);
+  const [rpe, setRpe] = useState('');
+  const [rir, setRir] = useState<number | null>(null);
+  const [setType, setSetType] = useState<SetType>('work');
   const [error, setError] = useState<string | undefined>(undefined);
 
   const volume = totalVolume(entry.sets, { isUnilateral: entry.exercise.isUnilateral });
+  const workingCount = countWorkingSets(entry.sets);
+  const prescribedRir = SET_TYPE_PRESCRIBED_RIR[setType];
 
   function handleLog() {
     const weightValue = parseDecimal(weight);
     const repsValue = parseInteger(reps);
+    const rpeValue = parseDecimal(rpe);
 
     if (repsValue === null || repsValue <= 0) {
       setError('Informe as repetições.');
@@ -53,6 +74,10 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
       setError('Carga inválida.');
       return;
     }
+    if (rpe.trim() !== '' && (rpeValue === null || rpeValue < 1 || rpeValue > 10)) {
+      setError('RPE deve ficar entre 1 e 10.');
+      return;
+    }
 
     setError(undefined);
     logSet.mutate(
@@ -60,10 +85,15 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
         workoutExerciseId: entry.id,
         weightKg: weightValue,
         repetitions: repsValue,
-        isWarmup,
+        rpe: rpeValue,
+        rir,
+        setType,
       },
       {
-        onSuccess: () => setIsWarmup(false),
+        onSuccess: () => {
+          setRpe('');
+          setRir(null);
+        },
         onError: (mutationError) =>
           notify('Não foi possível registrar', errorMessage(mutationError)),
       },
@@ -96,48 +126,42 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
 
       <LastPerformanceLine
         date={last?.date}
-        sets={last?.sets}
         isUnilateral={entry.exercise.isUnilateral}
+        sets={last?.sets}
       />
 
       {entry.sets.length > 0 && (
         <View style={styles.sets}>
           {entry.sets.map((set) => (
-            <View key={set.id} style={styles.setRow}>
-              <Text color="tertiary" style={styles.setNumber} tabular variant="caption">
-                {set.isWarmup ? 'A' : set.setNumber}
-              </Text>
-              <Text style={styles.setValue} tabular variant="bodyMedium">
-                {set.weightKg === null ? '—' : `${formatWeight(set.weightKg)} kg`}
-              </Text>
-              <Text color="secondary" style={styles.setValue} tabular variant="body">
-                {set.repetitions === null ? '—' : `${set.repetitions} reps`}
-              </Text>
-              <Button
-                label="×"
-                onPress={() => deleteSet.mutate(set.id)}
-                size="sm"
-                variant="ghost"
-              />
-            </View>
+            <SetRow key={set.id} onDelete={() => deleteSet.mutate(set.id)} set={set} />
           ))}
 
           <Divider spacingY="sm" />
           <Text color="tertiary" variant="caption">
-            {`Volume: ${Math.round(volume).toLocaleString('pt-BR')} kg`}
+            {`${workingCount} série(s) de trabalho · ${Math.round(volume).toLocaleString('pt-BR')} kg`}
           </Text>
         </View>
       )}
+
+      <View style={styles.typeRow}>
+        {SET_TYPES.map((type) => (
+          <Chip
+            key={type}
+            label={SET_TYPE_CHIP_LABELS[type]}
+            onPress={() => setSetType(type)}
+            selected={setType === type}
+          />
+        ))}
+      </View>
 
       <View style={styles.form}>
         <View style={styles.formField}>
           <Input
             align="center"
             inputMode="decimal"
-            label="Carga"
+            label="Carga (kg)"
             onChangeText={setWeight}
             placeholder="0"
-            suffix="kg"
             value={weight}
           />
         </View>
@@ -151,6 +175,39 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
             value={reps}
           />
         </View>
+        <View style={styles.formField}>
+          <Input
+            align="center"
+            inputMode="decimal"
+            label="RPE"
+            onChangeText={setRpe}
+            placeholder="—"
+            value={rpe}
+          />
+        </View>
+      </View>
+
+      <View style={styles.rirBlock}>
+        <View style={styles.rirHeader}>
+          <Text color="tertiary" variant="label">
+            RIR
+          </Text>
+          {prescribedRir !== null && (
+            <Text color="tertiary" variant="caption">
+              {`protocolo: ${prescribedRir}`}
+            </Text>
+          )}
+        </View>
+        <View style={styles.rirRow}>
+          {RIR_OPTIONS.map((option) => (
+            <Chip
+              key={option === null ? 'none' : option}
+              label={option === null ? '—' : String(option)}
+              onPress={() => setRir(option)}
+              selected={rir === option}
+            />
+          ))}
+        </View>
       </View>
 
       {error !== undefined && (
@@ -160,24 +217,40 @@ export function ExerciseLogCard({ workoutId, entry, position, onRemove }: Exerci
       )}
 
       <View style={styles.actions}>
+        <Button label="Remover" onPress={() => void confirmRemove()} size="sm" variant="ghost" />
         <Button
-          label={isWarmup ? 'Aquecimento ✓' : 'Aquecimento'}
-          onPress={() => setIsWarmup((current) => !current)}
+          haptic
+          label={`Registrar ${SET_TYPE_LABELS[setType].toLowerCase()}`}
+          loading={logSet.isPending}
+          onPress={handleLog}
           size="sm"
-          variant={isWarmup ? 'secondary' : 'ghost'}
         />
-        <View style={styles.actionsRight}>
-          <Button label="Remover" onPress={() => void confirmRemove()} size="sm" variant="ghost" />
-          <Button
-            haptic
-            label="Registrar série"
-            loading={logSet.isPending}
-            onPress={handleLog}
-            size="sm"
-          />
-        </View>
       </View>
     </Card>
+  );
+}
+
+function SetRow({ set, onDelete }: { set: LoggedSet; onDelete: () => void }) {
+  return (
+    <View style={styles.setRow}>
+      <View style={[styles.setTag, tagStyles[set.setType]]}>
+        <Text color="tertiary" variant="label">
+          {SET_TYPE_SHORT_LABELS[set.setType]}
+        </Text>
+      </View>
+      <Text style={styles.setValue} tabular variant="bodyMedium">
+        {set.weightKg === null ? '—' : `${formatWeight(set.weightKg)} kg`}
+      </Text>
+      <Text color="secondary" style={styles.setValue} tabular variant="body">
+        {set.repetitions === null ? '—' : `${set.repetitions} reps`}
+      </Text>
+      {set.rir !== null && set.rir !== undefined && (
+        <Text color="tertiary" tabular variant="caption">
+          {`${set.rir} RIR`}
+        </Text>
+      )}
+      <Button label="×" onPress={onDelete} size="sm" variant="ghost" />
+    </View>
   );
 }
 
@@ -200,23 +273,31 @@ function LastPerformanceLine({
     );
   }
 
+  const working = workingSets(sets);
   const weight = heaviestWeight(sets);
   const when = relativeDayLabel(date, toDateKey(new Date()));
 
   return (
     <View style={styles.lastBox}>
       <Text color="tertiary" variant="label">
-        Último treino · {when}
+        {`Último treino · ${when}`}
       </Text>
       <Text tabular variant="bodyMedium">
         {weight === null ? '—' : `${formatWeight(weight)} kg${isUnilateral ? ' de cada lado' : ''}`}
       </Text>
       <Text color="secondary" tabular variant="caption">
-        {formatRepsSequence(sets)}
+        {`${formatRepsSequence(sets)}${working.length > 0 ? ` · ${working.length} de trabalho` : ''}`}
       </Text>
     </View>
   );
 }
+
+const tagStyles = StyleSheet.create({
+  warmup: { backgroundColor: palette.surfaceElevated },
+  feeder: { backgroundColor: palette.surfaceElevated },
+  work: { backgroundColor: palette.primarySoft },
+  top: { backgroundColor: palette.warningSoft },
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -233,7 +314,7 @@ const styles = StyleSheet.create({
   },
   lastBox: {
     backgroundColor: palette.surfaceSunken,
-    borderRadius: 12,
+    borderRadius: radius.md,
     gap: spacing.xxs,
     padding: spacing.md,
   },
@@ -245,27 +326,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
   },
-  setNumber: {
-    width: 16,
+  setTag: {
+    alignItems: 'center',
+    borderRadius: radius.sm,
+    justifyContent: 'center',
+    minWidth: 26,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
   },
   setValue: {
     flex: 1,
   },
+  typeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   form: {
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   formField: {
     flex: 1,
+    minWidth: 0,
+  },
+  rirBlock: {
+    gap: spacing.sm,
+  },
+  rirHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.sm,
+    justifyContent: 'space-between',
+  },
+  rirRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   actions: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-  },
-  actionsRight: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: spacing.sm,
   },
 });

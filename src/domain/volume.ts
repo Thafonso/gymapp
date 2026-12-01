@@ -4,12 +4,69 @@
  * Regras puras: recebem numeros, devolvem numeros. Nada de banco nem de UI.
  */
 
+/**
+ * Tipo da serie, na linguagem do protocolo de periodizacao ondulatoria:
+ *
+ * - `warmup`  aquecimento, carga leve, nao conta como trabalho;
+ * - `feeder`  serie de preparacao, dentro da faixa de repeticoes mas longe
+ *             da falha;
+ * - `work`    serie de trabalho, perto da falha (1 a 2 RIR);
+ * - `top`     serie principal, ate a falha (0 RIR).
+ */
+export type SetType = 'warmup' | 'feeder' | 'work' | 'top';
+
+export const SET_TYPES: readonly SetType[] = ['warmup', 'feeder', 'work', 'top'] as const;
+
+export const SET_TYPE_LABELS: Record<SetType, string> = {
+  warmup: 'Aquecimento',
+  feeder: 'Feeder',
+  work: 'Work',
+  top: 'Top',
+};
+
+/** Rotulo dos chips de selecao: os quatro precisam caber em uma linha. */
+export const SET_TYPE_CHIP_LABELS: Record<SetType, string> = {
+  warmup: 'Aquec.',
+  feeder: 'Feeder',
+  work: 'Work',
+  top: 'Top',
+};
+
+/** Rotulo curto para a lista de series, onde o espaco e apertado. */
+export const SET_TYPE_SHORT_LABELS: Record<SetType, string> = {
+  warmup: 'Aq',
+  feeder: 'F',
+  work: 'W',
+  top: 'T',
+};
+
+/** RIR que o protocolo prescreve para cada tipo. `null` quando nao prescreve. */
+export const SET_TYPE_PRESCRIBED_RIR: Record<SetType, string | null> = {
+  warmup: null,
+  feeder: null,
+  work: '1 a 2 RIR',
+  top: '0 RIR',
+};
+
+/** Aquecimento nao entra no volume; feeder move carga de verdade e entra. */
+export function countsForVolume(type: SetType): boolean {
+  return type !== 'warmup';
+}
+
+/**
+ * Series responsaveis pela hipertrofia segundo o protocolo. Feeders preparam
+ * o musculo, mas nao sao contadas como serie de trabalho.
+ */
+export function isWorkingSet(type: SetType): boolean {
+  return type === 'work' || type === 'top';
+}
+
 export interface PerformedSet {
   weightKg: number | null;
   repetitions: number | null;
   rpe?: number | null;
   rir?: number | null;
-  isWarmup: boolean;
+  setType: SetType;
 }
 
 export interface VolumeOptions {
@@ -18,7 +75,7 @@ export interface VolumeOptions {
    * tambem, entao o volume movimentado e o dobro.
    */
   isUnilateral?: boolean;
-  /** Por padrao o aquecimento nao entra no volume de trabalho. */
+  /** Por padrao o aquecimento nao entra no volume. */
   includeWarmup?: boolean;
 }
 
@@ -26,7 +83,7 @@ export interface VolumeOptions {
 export function setVolume(set: PerformedSet, options: VolumeOptions = {}): number {
   const { isUnilateral = false, includeWarmup = false } = options;
 
-  if (set.isWarmup && !includeWarmup) {
+  if (!countsForVolume(set.setType) && !includeWarmup) {
     return 0;
   }
   if (set.weightKg === null || set.repetitions === null) {
@@ -44,19 +101,26 @@ export function totalVolume(sets: readonly PerformedSet[], options: VolumeOption
   return sets.reduce((sum, set) => sum + setVolume(set, options), 0);
 }
 
-/** Repeticoes de trabalho somadas (aquecimento fora). */
+/** Repeticoes somadas, sem o aquecimento. */
 export function totalRepetitions(sets: readonly PerformedSet[], options: VolumeOptions = {}): number {
   const { includeWarmup = false } = options;
   return sets.reduce((sum, set) => {
-    if (set.isWarmup && !includeWarmup) {
+    if (!countsForVolume(set.setType) && !includeWarmup) {
       return sum;
     }
     return sum + (set.repetitions ?? 0);
   }, 0);
 }
 
+/** Series de trabalho completas (work e top), prontas para analise. */
 export function workingSets(sets: readonly PerformedSet[]): PerformedSet[] {
-  return sets.filter((set) => !set.isWarmup && set.weightKg !== null && set.repetitions !== null);
+  return sets.filter(
+    (set) => isWorkingSet(set.setType) && set.weightKg !== null && set.repetitions !== null,
+  );
+}
+
+export function countWorkingSets(sets: readonly PerformedSet[]): number {
+  return sets.filter((set) => isWorkingSet(set.setType)).length;
 }
 
 /**
@@ -80,8 +144,13 @@ export function estimateOneRepMax(weightKg: number, repetitions: number): number
   return weightKg * (1 + repetitions / 30);
 }
 
+/**
+ * Estimativa a partir de uma serie. Vale apenas para work e top: aquecimento
+ * e feeder sao propositalmente longe da falha, e estimar 1RM a partir deles
+ * subestimaria a forca real.
+ */
 export function setOneRepMax(set: PerformedSet): number | null {
-  if (set.isWarmup || set.weightKg === null || set.repetitions === null) {
+  if (!isWorkingSet(set.setType) || set.weightKg === null || set.repetitions === null) {
     return null;
   }
   return estimateOneRepMax(set.weightKg, set.repetitions);
@@ -140,10 +209,10 @@ export function formatVolume(volumeKg: number): string {
   return `${Math.round(volumeKg).toLocaleString('pt-BR')} kg`;
 }
 
-/** Repeticoes das series de trabalho: "10 / 10 / 8". */
+/** Repeticoes das series, sem aquecimento: "10 / 10 / 8". */
 export function formatRepsSequence(sets: readonly PerformedSet[]): string {
   const reps = sets
-    .filter((set) => !set.isWarmup)
+    .filter((set) => countsForVolume(set.setType))
     .map((set) => (set.repetitions === null ? '—' : String(set.repetitions)));
 
   return reps.length > 0 ? reps.join(' / ') : '—';
