@@ -7,17 +7,27 @@ da pulseira Polar.
 O escopo completo está em [claude.md](claude.md). Este README cobre apenas como
 rodar o que já existe.
 
-## Estado atual — Fase 1 (fundação)
+## Estado atual — Fases 1 e 2
 
 Pronto:
 
 - App Expo + TypeScript com Expo Router e navegação de 5 abas.
 - Design system (cores, tipografia, espaçamento, elevação, motion) e componentes base.
-- Telas iniciais das 5 áreas, com estados vazios — nenhum número é exibido antes de existir dado real.
+- Catálogo com 57 exercícios e 25 grupos musculares, mais criação de exercícios próprios.
+- Divisões de treino (PPL, ABC, ABCD, ABCDE, Upper/Lower, personalizada) com exercícios por dia.
+- Registro de séries durante o treino, mostrando o último desempenho em cada exercício.
+- Histórico de treinos, volume e consistência — com folga planejada não contando como falha.
 - Backend FastAPI com as 14 tabelas do modelo de dados e migração inicial do Alembic.
 
-Ainda não existe: cadastro de exercícios, registro de séries, gráficos, mapa
-muscular e integração Polar (Fases 2 a 6).
+Ainda não existe: gráficos por exercício e recordes (Fase 3), mapa muscular
+(Fase 4), integração Polar (Fase 5) e Performance Intelligence (Fase 6).
+
+## Onde os dados ficam
+
+Os treinos são gravados **no próprio aparelho**, em SQLite (`expo-sqlite`), e o
+app funciona sem rede — importante numa academia sem sinal. O backend FastAPI
+existe e tem o modelo de dados completo, mas ainda não recebe os treinos: a
+sincronização entra junto com a integração Polar.
 
 ## App (Expo)
 
@@ -90,9 +100,14 @@ app/              rotas do Expo Router (as 5 abas)
 src/
   theme/          tokens do design system
   components/ui/  componentes visuais reutilizáveis
+  components/workout/
   components/icons/
   domain/         regras de negócio puras (testáveis, sem UI)
-  lib/            infraestrutura do cliente (TanStack Query)
+  data/           catálogo de exercícios e modelos de divisão
+  db/             SQLite local: migrações, seed e cliente
+  repositories/   acesso a dados (SQL), sem React
+  hooks/          TanStack Query sobre os repositórios
+  lib/            utilidades (diálogos, números)
   providers/      providers da árvore React
 backend/
   app/models/     modelo de dados (SQLAlchemy)

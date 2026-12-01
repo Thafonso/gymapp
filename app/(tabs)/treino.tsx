@@ -1,19 +1,42 @@
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Card, EmptyState, Screen, SectionHeader, Text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  ListRow,
+  Screen,
+  SectionHeader,
+  Text,
+} from '@/components/ui';
+import { useSplits } from '@/hooks/useSplitData';
+import { useActiveWorkout, useStartWorkout } from '@/hooks/useWorkoutData';
+import { errorMessage, notify } from '@/lib/dialogs';
 import { spacing } from '@/theme';
 
-/** Modelos de divisao oferecidos ao criar um treino (CLAUDE.md 3.3). */
-const SPLIT_TEMPLATES = [
-  { name: 'Push / Pull / Legs', detail: '3 treinos por ciclo' },
-  { name: 'ABC', detail: '3 treinos por ciclo' },
-  { name: 'ABCD', detail: '4 treinos por ciclo' },
-  { name: 'ABCDE', detail: '5 treinos por ciclo' },
-  { name: 'Upper / Lower', detail: '2 treinos por ciclo' },
-  { name: 'Personalizado', detail: 'Você define os treinos' },
-] as const;
-
 export default function TreinoScreen() {
+  const { data: splits, isLoading } = useSplits();
+  const { data: activeWorkout } = useActiveWorkout();
+  const startWorkout = useStartWorkout();
+
+  function startFreeWorkout() {
+    if (activeWorkout !== null && activeWorkout !== undefined) {
+      router.push('/sessao/ativo');
+      return;
+    }
+
+    startWorkout.mutate(
+      { name: 'Treino livre' },
+      {
+        onSuccess: () => router.push('/sessao/ativo'),
+        onError: (error) => notify('Não foi possível iniciar', errorMessage(error)),
+      },
+    );
+  }
+
   return (
     <Screen>
       <View style={styles.header}>
@@ -23,31 +46,72 @@ export default function TreinoScreen() {
         <Text variant="title1">Suas divisões</Text>
       </View>
 
-      <EmptyState
-        description="Crie uma divisão para começar a registrar séries, cargas, RPE e RIR. O app mostrará seu último desempenho em cada exercício."
-        title="Nenhuma divisão criada"
-      />
+      {activeWorkout !== null && activeWorkout !== undefined && (
+        <Card style={styles.activeCard} variant="elevated">
+          <View style={styles.activeTop}>
+            <Text variant="title3">{activeWorkout.name ?? 'Treino livre'}</Text>
+            <Badge label="em andamento" tone="warning" />
+          </View>
+          <Text color="secondary" variant="caption">
+            {`${activeWorkout.exercises.length} exercício(s) na sessão.`}
+          </Text>
+          <Button
+            fullWidth
+            haptic
+            label="Continuar treino"
+            onPress={() => router.push('/sessao/ativo')}
+          />
+        </Card>
+      )}
 
-      <SectionHeader subtitle="Disponíveis na Fase 2" title="Modelos" />
-      <View style={styles.list}>
-        {SPLIT_TEMPLATES.map((template) => (
-          <Card key={template.name} style={styles.row}>
-            <View style={styles.rowText}>
-              <Text variant="title3">{template.name}</Text>
-              <Text color="secondary" variant="caption">
-                {template.detail}
-              </Text>
+      {splits === undefined || splits.length === 0 ? (
+        <EmptyState
+          actionLabel="Criar divisão"
+          description={
+            isLoading
+              ? 'Carregando…'
+              : 'Crie uma divisão para registrar séries, cargas, RPE e RIR. O app mostra seu último desempenho em cada exercício.'
+          }
+          onAction={() => router.push('/divisao/nova')}
+          title="Nenhuma divisão criada"
+        />
+      ) : (
+        <Card padding="none" style={styles.list}>
+          {splits.map((split, index) => (
+            <View key={split.id}>
+              {index > 0 && <Divider spacingY="none" />}
+              <ListRow
+                onPress={() => router.push({ pathname: '/divisao/[id]', params: { id: split.id } })}
+                showChevron
+                subtitle={`${split.dayCount} treino(s) · ${split.exerciseCount} exercício(s)`}
+                title={split.name}
+                trailing={split.isActive ? <Badge label="ativa" tone="primary" /> : undefined}
+              />
             </View>
-            <Badge label="em breve" tone="neutral" />
-          </Card>
-        ))}
-      </View>
+          ))}
+        </Card>
+      )}
 
-      <View style={styles.footer}>
-        <Button disabled fullWidth label="Criar divisão" variant="primary" />
-        <Text color="tertiary" style={styles.footerNote} variant="caption">
-          O cadastro de exercícios e o registro de séries entram na Fase 2.
-        </Text>
+      <SectionHeader title="Atalhos" />
+      <View style={styles.actions}>
+        <Button
+          fullWidth
+          label="Nova divisão"
+          onPress={() => router.push('/divisao/nova')}
+          variant="secondary"
+        />
+        <Button
+          fullWidth
+          label="Treino livre"
+          onPress={startFreeWorkout}
+          variant="secondary"
+        />
+        <Button
+          fullWidth
+          label="Catálogo de exercícios"
+          onPress={() => router.push('/exercicios')}
+          variant="ghost"
+        />
       </View>
     </Screen>
   );
@@ -58,24 +122,20 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginBottom: spacing.xl,
   },
-  list: {
+  activeCard: {
     gap: spacing.md,
+    marginBottom: spacing.xl,
   },
-  row: {
+  activeTop: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.md,
     justifyContent: 'space-between',
   },
-  rowText: {
-    flex: 1,
-    gap: spacing.xxs,
+  list: {
+    overflow: 'hidden',
   },
-  footer: {
+  actions: {
     gap: spacing.md,
-    marginTop: spacing.xxl,
-  },
-  footerNote: {
-    textAlign: 'center',
   },
 });
