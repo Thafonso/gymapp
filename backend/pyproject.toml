@@ -1,0 +1,17 @@
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+# Migracoes sao geradas pelo Alembic: nao vale reformatar a mao.
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N"]
+# B008: `Depends(...)` em default de argumento e o idioma do FastAPI.
+ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

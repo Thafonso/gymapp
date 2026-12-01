@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: aesthofgods
+      POSTGRES_PASSWORD: aesthofgods
+      POSTGRES_DB: aesthofgods
+    ports:
+      # 5433 no host: 5432 costuma estar ocupado por um PostgreSQL local.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aesthofgods"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://aesthofgods:aesthofgods@db:5432/aesthofgods
+      ENVIRONMENT: development
+      DEBUG: "true"
+      SECRET_KEY: dev-only-change-me
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/srv/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  pgdata:
